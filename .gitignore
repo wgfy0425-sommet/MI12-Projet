@@ -38,6 +38,12 @@ yarn-error.*
 
 example
 
+# local sandbox permission-repair records (not part of the project)
+.dsh-acl-recovery/
+
 # generated native folders
 /ios
 /android
+
+# local memory index of an editor tool
+.memsearch/
