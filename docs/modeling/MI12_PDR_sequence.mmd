@@ -1,0 +1,63 @@
+%% MI12 PDR - Diagramme de séquence (source Mermaid, à éditer sur mermaid.live)
+%% Reconstruit le 2026-11-13 à partir de docs/context.md §4.1.
+%% Corrections intégrées : flux du cap θk vers le calculateur, lecture des capteurs
+%% uniquement via le sous-système d'acquisition, rejet d'échantillon en auto-message,
+%% périmètre WCET limité à la détection de pas, paramètres alignés sur les exigences V2.
+sequenceDiagram
+    autonumber
+    actor U as Utilisateur
+    participant UI as Interface & Carte 2D
+    participant DR as Calculateur Dead Reckoning
+    participant POD as Module Podométrie
+    participant ACQ as Sous-système Acquisition
+    participant CAP as Capteurs MEMS
+
+    Note over U,CAP: Phase 1 - Initialisation (REQ-F-INIT-01 / INIT-02)
+
+    U->>UI: choisit le départ (X0, Y0) sur le plan
+    UI->>UI: L = 0,75 m (bornes 0,7 - 0,9 m, POS-01)
+    UI->>ACQ: démarre l'acquisition (Te = 20 ms, TIME-01)
+    ACQ->>CAP: lecture accéléromètre + boussole
+    CAP-->>ACQ: (ax, ay, az) en g, cap brut
+    ACQ->>DR: cap brut + échantillons
+    DR->>DR: θ0 = moyenne circulaire sur 1 s à l'arrêt (INIT-02)
+
+    alt écart-type > 0,05 g (le porteur bouge)
+        DR-->>UI: demande de rester immobile
+    else porteur immobile
+        DR-->>UI: θ0 acquis, prêt à démarrer
+    end
+
+    Note over U,CAP: Phase 2 - Boucle de marche (Te = 20 ms, 50 Hz)
+
+    loop toutes les 20 ms
+        ACQ->>CAP: lecture des capteurs (ACQ-01 / ACQ-02)
+        CAP-->>ACQ: (ax, ay, az) et cap
+
+        ACQ->>ACQ: ‖a‖ = √(ax²+ay²+az²) (ACQ-03)
+        ACQ->>POD: norme + horodatage
+
+        POD->>POD: baseline 1 g (moyenne 50 pts = 1 s)
+        POD->>POD: lissage 5 pts (100 ms)
+        POD->>POD: détection de pic local (V1) / fenêtre 320 ms (V2)
+        Note right of POD: périmètre du WCET (TIME-02 < 20 ms)
+
+        ACQ->>DR: cap courant θk (≥ 10 Hz)
+
+        alt pas confirmé
+            POD->>DR: événement « pas » (amplitude, instant)
+            DR->>DR: Xk = Xk-1 + L·sin θk
+            DR->>DR: Yk = Yk-1 + L·cos θk
+            DR-->>UI: nouvelle position (Xk, Yk) + trace
+            UI->>UI: met à jour la carte 2D
+        else échantillon rejeté
+            POD->>POD: rejet (intervalle < 320 ms ou sous le seuil 0,15 g)
+        end
+    end
+
+    U->>UI: appuie sur « Arrêter »
+    UI->>ACQ: arrête l'acquisition
+    DR-->>UI: position finale + écart de fermeture
+
+    Note over U,CAP: Hors périmètre WCET : le cap est fourni par iOS (boussole fusionnée),
+    Note over U,CAP: et le rendu de la carte est délégué à l'interface.

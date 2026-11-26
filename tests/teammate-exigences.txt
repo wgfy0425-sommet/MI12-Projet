@@ -1,0 +1,57 @@
+[MI12 Titre simple] Exigences fonctionnelles
+[MI12 Sous-titre simple] Acquisition des données
+[TABLE]
+  | Identifiant | Exigence
+  | REQ-FCT-01 | Le système doit acquérir les mesures tridimensionnelles de l’accélération fournies par les capteurs du smartphone.
+  | REQ-FCT-02 | Le système doit obtenir les informations de cap magnétique du smartphone nécessaires à l’estimation de la direction du déplacement.
+[/TABLE]
+[MI12 Sous-titre simple] Détection et comptage des pas
+[TABLE]
+  | Identifiant | Exigence
+  | REQ-FCT-03 | Le système doit détecter les pas du piéton à partir des mesures d’accélération.
+  | REQ-FCT-04 | Le système doit comptabiliser les pas détectés depuis le début de la session de localisation.
+[/TABLE]
+[MI12 Sous-titre simple] Initialisation et estimation de la position
+[TABLE]
+  | Identifiant | Exigence
+  | REQ-FCT-05 | Le système doit permettre à l’utilisateur de définir sa position initiale en sélectionnant un point sur un plan intérieur du bâtiment.
+  | REQ-FCT-06 | Le système doit estimer la longueur de chaque pas à partir des caractéristiques de la marche et des paramètres de calibration définis.
+  | REQ-FCT-07 | Le système doit estimer la direction du déplacement à partir des informations de cap du smartphone dans les conditions d’utilisation définies par l’exigence REQ-DR-EXT-08.
+  | REQ-FCT-08 | Le système doit mettre à jour la position estimée à chaque pas détecté, à partir de la longueur du pas et de la direction du déplacement.
+[/TABLE]
+[MI12 Sous-titre simple] Interface Homme-Machine (IHM)
+[TABLE]
+  | Identifiant | Exigence
+  | REQ-FCT-09 | Le système doit permettre à l’utilisateur de démarrer et d’arrêter une session de localisation.
+  | REQ-FCT-10 | Le système doit afficher le nombre de pas comptabilisés pendant la session.
+  | REQ-FCT-11 | Le système doit afficher la position estimée du piéton sur le plan intérieur.
+  | REQ-FCT-12 | Le système doit actualiser la trajectoire estimée du piéton sur un plan intérieur du bâtiment pendant la session.
+  | REQ-FCT-13 | Le système doit permettre de réinitialiser le suivi avant un nouveau parcours, en effaçant la position et la trajectoire de la session précédente.
+[/TABLE]
+[MI12 Titre simple] Exigences extra-fonctionnelles
+[MI12 Sous-titre simple] Performance
+[TABLE]
+  | Identifiant | Exigence
+  | REQ-EXT-01 | Le système doit viser une fréquence d’acquisition de l’accélération de 50 Hz
+  | REQ-EXT-02 | Lors d’un essai de 100 pas en marche normale, l’écart absolu entre le nombre de pas détectés et le nombre réel doit être inférieur ou égal à 2 pas.
+  | REQ-DR-EXT-03 | Sur un parcours rectiligne de référence de 20 m, l’erreur absolue sur la distance parcourue estimée doit être inférieure ou égale à 2 m.
+  | REQ-DR-EXT-04 | Sur un parcours fermé de référence de 40 m, avec retour au point de départ, l'erreur de fermeture de la trajectoire estimée doit être inférieure ou égale à 5 m.
+  | REQ-DR-EXT-06 | Le délai entre la détection d’un pas par l’algorithme et l’actualisation de la position affichée doit être inférieur ou égal à 250 ms.
+[/TABLE]
+[MI12 Sous-titre simple] Environnement et conditions d’utilisation
+[TABLE]
+  | Identifiant | Exigence
+  | REQ-DR-EXT-07 | Le système doit fonctionner dans un environnement intérieur sans utiliser de position GPS, ni pour l’initialisation ni pendant le suivi.
+  | REQ-DR-EXT-08 | Les exigences de précision s’appliquent lorsque le smartphone est maintenu dans une orientation stable par rapport au corps et que son axe de référence est aligné avec la direction de marche.
+[/TABLE]
+[MI12 Sous-titre simple] Contraintes techniques
+[TABLE]
+  | Identifiant | Exigence
+  | REQ-DR-EXT-09 | Le système doit fonctionner sur un smartphone équipé du système d’exploitation iOS et des capteurs nécessaires à l’acquisition de l’accélération et du cap.
+  | REQ-DR-EXT-10 | Le système doit effectuer localement, sur le smartphone, la détection des pas et l’estimation de la distance parcourue, de la direction du déplacement et de la trajectoire.
+[/TABLE]
+[MI12 Sous-titre simple] Fiabilité et validation
+[TABLE]
+  | Identifiant | Exigence
+  | REQ-DR-EXT-11 | Lors d’un essai de 30 secondes avec le smartphone immobile, le système ne doit détecter aucun pas.
+[/TABLE]

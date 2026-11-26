@@ -1,0 +1,194 @@
+-- ============================================================================
+-- MI12 - Localisation indoor par Dead Reckoning (PDR)
+-- Modèle AADL 2.0 - reconstruit le 2026-11-13 à partir de docs/context.md §4.2
+--
+-- ⚠ À VALIDER dans OSATE (ou l'extension VS Code « AADL2 », ext install osate.aadl2).
+--   Aucun outil AADL n'était disponible sur la machine de rédaction : le fichier est
+--   écrit selon la syntaxe AADL 2.0 standard, mais n'a pas été chargé par un analyseur.
+--
+-- Valeurs de Compute_Execution_Time : mesurées empiriquement le 2026-11-13
+-- (docs/wcet.md, scripts/wcet-bench.mjs), majorées ×3 pour Hermes/GC.
+-- ============================================================================
+
+package MI12_PDR
+public
+
+  -- ==========================================================================
+  -- 1. Types de données échangés
+  -- ==========================================================================
+
+  data Accel_Sample
+  properties
+    Data_Size => 12 Bytes;   -- (ax, ay, az) en g
+  end Accel_Sample;
+
+  data Heading_Sample
+  properties
+    Data_Size => 8 Bytes;    -- cap en degrés
+  end Heading_Sample;
+
+  data Step_Event
+  properties
+    Data_Size => 8 Bytes;    -- instant du pas + amplitude
+  end Step_Event;
+
+  data Position_Sample
+  properties
+    Data_Size => 16 Bytes;   -- (Xk, Yk) en m + numéro de pas
+  end Position_Sample;
+
+  -- ==========================================================================
+  -- 2. Matériel
+  -- ==========================================================================
+
+  processor ARM_Cpu
+  properties
+    Scheduling_Protocol => (RMS);
+  end ARM_Cpu;
+
+  memory Main_Memory
+  properties
+    Memory_Size => 512 MByte;
+  end Main_Memory;
+
+  bus System_Bus
+  end System_Bus;
+
+  device Accelerometer
+  features
+    Accel_Out: out data port Accel_Sample;
+  end Accelerometer;
+  -- Cadence 20 ms (REQ-F-ACQ-01) : portée par le thread d'acquisition, AADL ne
+  -- définit pas de propriété de période pour un device.
+
+  device Magnetometer
+  features
+    Heading_Out: out data port Heading_Sample;
+  end Magnetometer;
+
+  device Touchscreen
+  features
+    Start_Out: out data port Position_Sample;
+  end Touchscreen;
+
+  device Display
+  features
+    Pos_In: in data port Position_Sample;
+  end Display;
+
+  -- ==========================================================================
+  -- 3. Threads
+  -- ==========================================================================
+
+  -- Lecture des capteurs, norme et filtrage d'entrée (REQ-F-ACQ-01/03).
+  thread Acquisition_Thread
+  features
+    Accel_In: in data port Accel_Sample;
+    Heading_In: in data port Heading_Sample;
+    Sample_Out: out data port Accel_Sample;
+    Heading_Out: out data port Heading_Sample;
+  properties
+    Dispatch_Protocol => Periodic;
+    Period => 20 ms;
+    Deadline => 20 ms;
+    Compute_Execution_Time => 5 us .. 15 us;
+    Priority => 40;
+  end Acquisition_Thread;
+
+  -- Détection de pas V1 / V2 sur les mêmes échantillons. Périmètre du WCET (TIME-02).
+  thread Step_Detection_Thread
+  features
+    Sample_In: in data port Accel_Sample;
+    Step_Out: out event data port Step_Event;
+  properties
+    Dispatch_Protocol => Periodic;
+    Period => 20 ms;
+    Deadline => 20 ms;
+    Compute_Execution_Time => 5 us .. 15 us;
+    Priority => 35;
+  end Step_Detection_Thread;
+
+  -- Projection de la position (POS-02). Lancé à chaque pas confirmé : sporadique,
+  -- deux pas ne peuvent pas être séparés de moins de 320 ms (REQ-F-STEP-02).
+  thread Dead_Reckoning_Thread
+  features
+    Step_In: in event data port Step_Event;
+    Heading_In: in data port Heading_Sample;
+    Start_In: in data port Position_Sample;
+    Pos_Out: out data port Position_Sample;
+  properties
+    Dispatch_Protocol => Sporadic;
+    Deadline => 320 ms;
+    Compute_Execution_Time => 5 us .. 15 us;
+    Priority => 20;
+  end Dead_Reckoning_Thread;
+
+  -- Rafraîchissement de l'affichage à 10 Hz (UI-01).
+  thread UI_Thread
+  features
+    Pos_In: in data port Position_Sample;
+  properties
+    Dispatch_Protocol => Periodic;
+    Period => 100 ms;
+    Deadline => 100 ms;
+    Compute_Execution_Time => 5 us .. 15 us;
+    Priority => 10;
+  end UI_Thread;
+
+  -- ==========================================================================
+  -- 4. Processus
+  -- ==========================================================================
+
+  process PDR_Process
+  features
+    Accel_In: in data port Accel_Sample;
+    Heading_In: in data port Heading_Sample;
+    Start_In: in data port Position_Sample;
+    Pos_Out: out data port Position_Sample;
+  end PDR_Process;
+
+  process implementation PDR_Process.Impl
+  subcomponents
+    Acq: thread Acquisition_Thread;
+    Detect: thread Step_Detection_Thread;
+    DR: thread Dead_Reckoning_Thread;
+    UI: thread UI_Thread;
+  connections
+    port Accel_In -> Acq.Accel_In;
+    port Heading_In -> Acq.Heading_In;
+    port Acq.Sample_Out -> Detect.Sample_In;
+    port Acq.Heading_Out -> DR.Heading_In;
+    port Detect.Step_Out -> DR.Step_In;
+    port Start_In -> DR.Start_In;
+    port DR.Pos_Out -> UI.Pos_In;
+    port DR.Pos_Out -> Pos_Out;
+  end PDR_Process.Impl;
+
+  -- ==========================================================================
+  -- 5. Système complet
+  -- ==========================================================================
+
+  system PDR_System
+  end PDR_System;
+
+  system implementation PDR_System.Impl
+  subcomponents
+    cpu: processor ARM_Cpu;
+    mem: memory Main_Memory;
+    bus0: bus System_Bus;
+    accel: device Accelerometer;
+    magneto: device Magnetometer;
+    screen: device Touchscreen;
+    display: device Display;
+    proc: process PDR_Process.Impl;
+  connections
+    port accel.Accel_Out -> proc.Accel_In;
+    port magneto.Heading_Out -> proc.Heading_In;
+    port screen.Start_Out -> proc.Start_In;
+    port proc.Pos_Out -> display.Pos_In;
+  properties
+    Actual_Processor_Binding => (reference (cpu)) applies to proc;
+    Actual_Memory_Binding => (reference (mem)) applies to proc;
+  end PDR_System.Impl;
+
+end MI12_PDR;
