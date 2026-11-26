@@ -8,10 +8,13 @@ CSV 放 `tests/data/`（见 §0）。
 
 1. `npx expo start -c`，iPhone 用 Expo Go 扫码。首次会弹「定位」权限（罗盘需要），选允许。
 2. 应用现在只有一个页面（模板的 Explore 标签已删除）。默认是**平面图模式、V2、步长自动**。
-3. **每次测试后**：`Arrêter` → `Exporter le journal CSV` → 用 AirDrop/「存储到文件」传到电脑，文件改名为
-   `日期-测试名-序号.csv` 放进 `tests/data/`。CSV 每行一个加速度样本（≈50 Hz），含 `pas`=1 的那一行就是
-   位置更新的那一步，带当时的航向、步长 L、步频 f、位置。开头 `#` 行是参数（k、A、B、θ0、起点等）。
-4. 每次测试后顺手记下卡片里的 `Traitement max`（WCET 用，见 §8）。
+3. **记录方式分两类**：
+   - **只看屏幕**（§1、§2、§3）：读数填进 §10 的表，§3 截一张图即可，不导出 CSV。
+   - **导出 CSV**（只限行走测试 §4–§7）：`Arrêter` → `Exporter le journal CSV` → 用 AirDrop/「存储到文件」传到电脑，
+     改名为 `日期-测试名-序号.csv` 放进 `tests/data/`。这些数据用于拟合步长模型 A/B、分析转弯误差、给报告出图。
+     CSV 每行一个加速度样本（≈50 Hz），`pas`=1 的行就是位置更新的那一步。开头 `#` 行是参数（k、A、B、θ0、起点等）。
+     走完每次都要截图（`Fermeture`、`Distance estimée` 那张卡片）。
+4. 行走测试中顺手记下卡片里的 `Délai pas → affichage` 和 `Traitement max`（见 §8，不需要单独做测试）。
 5. 两次测试之间按 `Remettre à zéro`（REQ-FCT-13）。
 
 ## 1. 启动与 θ0（REQ-FCT-05/09）
