@@ -3,6 +3,13 @@
 > 生成日期：2026-11-26 · 基于 `D:\mi12-pdr` 仓库的实际状态（不是计划稿）
 > 相关文档：[`docs/context.md`](context.md)（完整上下文与需求细节）、[`docs/wcet.md`](wcet.md)（时序分析）、[`docs/modeling/README.md`](modeling/README.md)（建模文件说明）
 
+
+> **⚠ 2026-11-26 更新（优先于下文）**
+> - **最终需求**是 [`docs/Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx`](Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx)：REQ-FCT-01..13、REQ-EXT-01..02、REQ-DR-EXT-03..11。下文及 `.reqw` 中的旧编号（ACQ/INIT/STEP/POS/PERF/TIME、REQ-F-*、REQ-NF-*）**已作废**，仅作历史记录。
+> - 代码已对齐新需求：步长自适应 `L = k·(A + B·f)` + 现场标定 k（FCT-06，`src/pdr/stepLength.js`）；加速度计实测频率（EXT-01）；距离估计（DR-EXT-03）；确认一步即刷新并实测延迟（DR-EXT-06）；θ0 到时即完成（iOS 航向是事件驱动的）；按峰值时刻取航向；用传感器时间戳；CSV 会话日志导出；去掉模板页面；单元测试 `npm test`。
+> - 「Traitement max」才是真机上的执行时间参考，见 [`docs/wcet.md`](wcet.md) 末节；之前的「不是 WCET」说法有误。
+> - 明天的真机测试按 [`tests/protocole-essais.md`](../tests/protocole-essais.md)。
+
 ---
 
 ## 1. 一句话

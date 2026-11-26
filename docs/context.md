@@ -4,6 +4,13 @@
 > 来源：`E:\有的没的\MI12_PDR_contexte_projet.md`（2026-11-13 整理）。原始笔记保留在原处，本文件在其基础上更新了仓库现状、待办状态与工作约定。
 > 最后更新：2026-11-13。
 
+
+> **⚠ 2026-11-26 更新（优先于下文）**
+> - **最终需求**是 [`docs/Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx`](Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx)：REQ-FCT-01..13、REQ-EXT-01..02、REQ-DR-EXT-03..11。下文及 `.reqw` 中的旧编号（ACQ/INIT/STEP/POS/PERF/TIME、REQ-F-*、REQ-NF-*）**已作废**，仅作历史记录。
+> - 代码已对齐新需求：步长自适应 `L = k·(A + B·f)` + 现场标定 k（FCT-06，`src/pdr/stepLength.js`）；加速度计实测频率（EXT-01）；距离估计（DR-EXT-03）；确认一步即刷新并实测延迟（DR-EXT-06）；θ0 到时即完成（iOS 航向是事件驱动的）；按峰值时刻取航向；用传感器时间戳；CSV 会话日志导出；去掉模板页面；单元测试 `npm test`。
+> - 「Traitement max」才是真机上的执行时间参考，见 [`docs/wcet.md`](wcet.md) 末节；之前的「不是 WCET」说法有误。
+> - 明天的真机测试按 [`tests/protocole-essais.md`](../tests/protocole-essais.md)。
+
 ---
 
 ## 1. 项目概况
