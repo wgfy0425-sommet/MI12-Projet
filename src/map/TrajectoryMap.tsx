@@ -25,7 +25,7 @@ export function TrajectoryMap({ source, trail, start, disabled, onPick, onImageL
 
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
 
-  // REQ-F-INIT-01 : on choisit librement le départ en touchant la carte.
+  // REQ-FCT-05 : on choisit librement le départ en touchant le plan.
   const handlePress = (e: any) => {
     if (disabled || w === 0) return;
     const ix = (e.nativeEvent.locationX / w) * source.widthPx;

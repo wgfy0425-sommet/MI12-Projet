@@ -7,28 +7,12 @@
 // à citer comme « mesure empirique », pas comme borne statique. Le téléphone exécute
 // Hermes, plus lent que V8 : garder une marge dans le rapport.
 
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
-
-const SRC = new URL('../src/pdr/', import.meta.url);
-const dir = mkdtempSync(join(tmpdir(), 'pdr-wcet-'));
-const FILES = ['config.js', 'stepDetector.js', 'heading.js', 'deadReckoning.js'];
-
-for (const name of FILES) {
-  const code = readFileSync(new URL(name, SRC), 'utf8').replace(
-    /from '\.\/(config|stepDetector|heading|deadReckoning)'/g,
-    "from './$1.mjs'"
-  );
-  writeFileSync(join(dir, name.replace('.js', '.mjs')), code);
-}
-const load = (n) => import(pathToFileURL(join(dir, n)).href);
-const { CONFIG } = await load('config.mjs');
-const { StepDetector } = await load('stepDetector.mjs');
-const { HeadingFilter, HeadingReference, FusedHeading } = await load('heading.mjs');
-const { DeadReckoning } = await load('deadReckoning.mjs');
+import { CONFIG } from '../src/pdr/config.js';
+import { StepDetector } from '../src/pdr/stepDetector.js';
+import { HeadingFilter, HeadingReference, HeadingHistory, FusedHeading } from '../src/pdr/heading.js';
+import { DeadReckoning } from '../src/pdr/deadReckoning.js';
+import { StepLengthModel } from '../src/pdr/stepLength.js';
 
 function stats(xs) {
   const s = xs.slice().sort((a, b) => a - b);
@@ -113,11 +97,24 @@ const rec = (name, st) => rows.push({ name, ...st });
   rec('DeadReckoning.step() (trail court)', bench((i) => dr.step(i % 360, 0.75)));
 }
 
-// 7. Projection d'un pas quand le tracé est plein (décalage O(n) du tableau : REQ-NF-TIME-03).
+// 7. Projection d'un pas quand le tracé est plein (décalage O(n) du tableau, mémoire bornée).
 {
   const dr = new DeadReckoning(0, 0);
   for (let i = 0; i < CONFIG.TRAIL_MAX_POINTS + 10; i++) dr.step(i % 360, 0.75);
   rec('DeadReckoning.step() (trail plein, 2000 pts)', bench((i) => dr.step(i % 360, 0.75), 200, 1000));
+}
+
+// 8. Longueur de pas (REQ-FCT-06) : un pas, fenêtre de fréquence pleine.
+{
+  const m = new StepLengthModel();
+  rec('StepLengthModel.next()', bench((i) => m.next(i * 555)));
+}
+
+// 9. Cap à l'instant du pic : recherche dans l'historique plein (pire cas = plus ancien).
+{
+  const h = new HeadingHistory();
+  for (let i = 0; i < CONFIG.HEADING_HISTORY; i++) h.push(i, i * 50);
+  rec('HeadingHistory.at() (pire cas)', bench(() => h.at(-1)));
 }
 
 const f = (v) => (v < 1 ? v.toFixed(4) : v.toFixed(2)).padStart(9);
@@ -137,8 +134,6 @@ console.log('\nSynthèse (par tour, V8) :');
 console.log(`  Acquisition + Step_Detection (process + filtre cap) : moyenne ${u(proc.mean + hpush.mean)}, p99 ${u(proc.p99 + hpush.p99)}, max ${u(proc.max + hpush.max)}`);
 console.log(`  Dead_Reckoning (1 pas, tracé plein)                : moyenne ${u(step.mean)}, p99 ${u(step.p99)}, max ${u(step.max)}`);
 console.log(`  Occupation de la période 20 ms (sur le max)        : ${(((proc.max + hpush.max) / 20000) * 100).toFixed(3)} %`);
-console.log('\nValeurs à reporter dans MI12_PDR.aadl, avec marge x3 pour Hermes et pour le GC :');
-console.log('  Compute_Execution_Time => 5 us .. 15 us  (Step_Detection_Thread)');
-console.log('  Compute_Execution_Time => 5 us .. 15 us  (Dead_Reckoning_Thread)');
-console.log('\nRappel : Hermes (téléphone) est plus lent que V8 ; arrondir vers le haut et garder');
-console.log('une marge d\'au moins x3 avant de reporter ces valeurs dans MI12_PDR.aadl.');
+console.log('\nAttention : mesures V8 (avec JIT). Le téléphone exécute Hermes (sans JIT), bien plus lent :');
+console.log("la référence pour l'AADL est le « Traitement max » mesuré dans l'application, sur l'iPhone");
+console.log('(callback accéléromètre complet, GC compris). Voir docs/wcet.md.');

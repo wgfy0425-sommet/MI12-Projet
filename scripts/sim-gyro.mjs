@@ -1,28 +1,12 @@
 // scripts/sim-gyro.mjs — vérifie le filtre de cap hors ligne (Node, sans téléphone).
 //
-// Les modules de src/pdr/ sont écrits en ESM sans extension d'import ; on les copie
-// dans un dossier temporaire en .mjs avant de les importer.
-//
 //   node scripts/sim-gyro.mjs
 //
 // Trois scénarios, comparés entre les réglages du 2026-11-13 (avant) et les réglages
 // actuels (après). Voir tests/2026-11-13-gyro-fusion.md.
 
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-const SRC = new URL('../src/pdr/', import.meta.url);
-const dir = mkdtempSync(join(tmpdir(), 'pdr-sim-'));
-
-for (const name of ['config.js', 'heading.js']) {
-  const code = readFileSync(new URL(name, SRC), 'utf8').replace(/from '\.\/config'/g, "from './config.mjs'");
-  writeFileSync(join(dir, name.replace('.js', '.mjs')), code);
-}
-
-const { CONFIG } = await import(pathToFileURL(join(dir, 'config.mjs')).href);
-const { FusedHeading } = await import(pathToFileURL(join(dir, 'heading.mjs')).href);
+import { CONFIG } from '../src/pdr/config.js';
+import { FusedHeading } from '../src/pdr/heading.js';
 
 const TE = CONFIG.SAMPLE_PERIOD_MS;
 const RAD = Math.PI / 180;

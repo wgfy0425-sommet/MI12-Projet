@@ -4,10 +4,11 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 这是 UTC MI12 课程项目「Localisation par Dead Reckoning」：在 iPhone + Expo Go 上运行的行人航位推算原型（加速计测步、罗盘测向、`X_k = X_{k-1} + L·sin θ` 递推）。
 
-- **先读 [docs/projet-overview.md](docs/projet-overview.md)**（项目总览：结构、算法、参数、测试、待办），细节在 [docs/context.md](docs/context.md)：需求编号（ACQ/INIT/STEP/POS/PERF/TIME）、参数取值、已验证与未验证的部分、已知局限、待办清单，不要凭猜测改动需求相关的常量。
-- **硬约束**：位置计算不得使用 GPS 或任何无线电定位（REQ-NF-ENV-01），网络只用于部署代码；交付物是源码而非构建产物；目标平台 iOS（Expo Go）。
-- **分层约定**：PDR 计算停留在 `src/pdr/` 的纯函数里（便于 Node 侧测 WCET 与单测）；UI/传感器/地图编排在 `src/app/index.tsx` 与 `src/map/`。
-- 改动后跑 `npx tsc --noEmit` 和 `npx expo lint`；真机验证只能由项目作者完成，所以要写清楚「怎么在手机上验证」。
+- **最终需求**：[docs/Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx](docs/Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx)（REQ-FCT-01..13、REQ-EXT-01..02、REQ-DR-EXT-03..11）。`docs/modeling/*.reqw` 与 `docs/context.md` 里的旧编号（ACQ/INIT/STEP/POS/PERF/TIME、REQ-F-*/REQ-NF-*）**已作废**，只作历史记录。
+- **先读 [docs/projet-overview.md](docs/projet-overview.md)**（项目总览：结构、算法、参数、测试、待办），历史细节在 [docs/context.md](docs/context.md)；真机测试规程在 [tests/protocole-essais.md](tests/protocole-essais.md)。
+- **硬约束**：不使用 GPS 位置，初始化与跟踪都不用（REQ-DR-EXT-07），网络只用于部署代码；交付物是源码而非构建产物；目标平台 iOS（Expo Go）。
+- **分层约定**：PDR 计算停留在 `src/pdr/` 的纯函数里（便于 Node 侧测 WCET 与单测，`npm test`）；UI/传感器/地图编排在 `src/app/index.tsx` 与 `src/map/`；文件读写/分享在 `src/log/`。
+- 改动后跑 `npx tsc --noEmit`、`npx expo lint`、`npm test`；真机验证只能由项目作者完成，所以要写清楚「怎么在手机上验证」。
 
 ## Expo has changed — do not trust your training data
 

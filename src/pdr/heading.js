@@ -1,4 +1,4 @@
-import { CONFIG } from './config';
+import { CONFIG } from './config.js';
 
 export const normDeg = (d) => ((d % 360) + 360) % 360;
 export const wrap180 = (d) => ((d + 540) % 360) - 180;
@@ -30,7 +30,13 @@ export class HeadingFilter {
   }
 }
 
-// θ0 : moyenne circulaire du cap pendant HEADING_INIT_MS (REQ-F-INIT-02).
+// θ0 : moyenne circulaire du cap pendant HEADING_INIT_MS, téléphone immobile.
+// Sert de référence pour orienter le plan intérieur (REQ-FCT-05/07).
+//
+// Sur iOS le cap est événementiel (il n'arrive que si le cap varie d'au moins 1°) :
+// un utilisateur parfaitement immobile peut ne recevoir aucun nouvel échantillon après
+// 1 s. tick() termine donc l'initialisation à l'échéance, appelé par le flux
+// accéléromètre (50 Hz), au lieu d'attendre l'échantillon de cap suivant.
 export class HeadingReference {
   constructor(durationMs = CONFIG.HEADING_INIT_MS) {
     this.durationMs = durationMs;
@@ -40,6 +46,8 @@ export class HeadingReference {
     this.t0 = 0;
     this.s = 0;
     this.c = 0;
+    this.n = 0;
+    this.last = null; // dernier cap reçu (même avant start)
   }
   start(t) {
     this.active = true;
@@ -48,16 +56,55 @@ export class HeadingReference {
     this.t0 = t;
     this.s = 0;
     this.c = 0;
+    this.n = 0;
+    // le cap courant compte pour la fenêtre : sinon un téléphone immobile n'aurait aucun échantillon
+    if (this.last !== null) this._add(this.last);
   }
-  push(deg, t) {
-    if (!this.active) return;
+  _add(deg) {
     this.s += Math.sin(deg * RAD);
     this.c += Math.cos(deg * RAD);
-    if (t - this.t0 >= this.durationMs) {
-      this.theta0 = normDeg(Math.atan2(this.s, this.c) / RAD);
-      this.active = false;
-      this.done = true;
+    this.n += 1;
+  }
+  push(deg, t) {
+    this.last = deg;
+    if (!this.active) return;
+    this._add(deg);
+    this.tick(t);
+  }
+  // Termine l'initialisation si la durée est écoulée et qu'au moins un cap est connu.
+  tick(t) {
+    if (!this.active || t - this.t0 < this.durationMs || this.n === 0) return;
+    this.theta0 = normDeg(Math.atan2(this.s, this.c) / RAD);
+    this.active = false;
+    this.done = true;
+  }
+}
+
+// Historique court du cap (tampon circulaire) : retrouve le cap qui valait à un instant
+// passé. Le pas V2 est confirmé jusqu'à 320 ms après son pic ; en virage, le cap a déjà
+// tourné entre-temps : on projette donc le pas avec le cap à l'instant du pic.
+export class HeadingHistory {
+  constructor(n = CONFIG.HEADING_HISTORY) {
+    this.t = new Float64Array(n);
+    this.d = new Float64Array(n);
+    this.i = 0;
+    this.count = 0;
+  }
+  push(deg, tMs) {
+    this.t[this.i] = tMs;
+    this.d[this.i] = deg;
+    this.i = (this.i + 1) % this.t.length;
+    if (this.count < this.t.length) this.count += 1;
+  }
+  // Cap du dernier échantillon reçu au plus tard à tMs (le cap est tenu entre deux
+  // événements) ; si tMs précède tout l'historique, le plus ancien ; null si vide.
+  at(tMs) {
+    const N = this.t.length;
+    for (let k = 1; k <= this.count; k++) {
+      const j = (this.i - k + N) % N;
+      if (this.t[j] <= tMs) return this.d[j];
     }
+    return this.count > 0 ? this.d[(this.i - this.count + N) % N] : null;
   }
 }
 
