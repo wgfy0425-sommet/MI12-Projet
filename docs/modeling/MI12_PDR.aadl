@@ -1,76 +1,80 @@
 -- ============================================================================
--- MI12 - Localisation indoor par Dead Reckoning (PDR)
--- Modèle AADL 2.0 - reconstruit le 2026-11-13 à partir de docs/context.md §4.2
+-- MI12 - Localisation en intérieur par Dead Reckoning (PDR)
+-- Modèle d'architecture AADL 2 - version finale du 2026-11-27
 --
--- ⚠ À VALIDER dans OSATE (ou l'extension VS Code « AADL2 », ext install osate.aadl2).
---   Aucun outil AADL n'était disponible sur la machine de rédaction : le fichier est
---   écrit selon la syntaxe AADL 2.0 standard, mais n'a pas été chargé par un analyseur.
+-- Exigences : docs/Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx (REQ-FCT / REQ-EXT / REQ-DR-EXT)
+-- Temps d'exécution : mesurés sur l'iPhone (docs/wcet.md, section 5).
 --
--- Valeurs de Compute_Execution_Time : mesurées empiriquement le 2026-11-13
--- (docs/wcet.md, scripts/wcet-bench.mjs), majorées ×3 pour Hermes/GC.
+-- Remarque : dans l'application, l'acquisition, la détection et le calcul de position
+-- s'exécutent dans la même fonction JavaScript (callback de l'accéléromètre). On les
+-- sépare ici en trois threads pour montrer les rôles et les périodes de chaque partie.
+--
+-- Pas encore vérifié dans OSATE (aucun outil AADL sur la machine de rédaction).
 -- ============================================================================
 
 package MI12_PDR
 public
 
   -- ==========================================================================
-  -- 1. Types de données échangés
+  -- 1. Données échangées
   -- ==========================================================================
 
   data Accel_Sample
   properties
-    Data_Size => 12 Bytes;   -- (ax, ay, az) en g
+    Data_Size => 20 Bytes;   -- (ax, ay, az) en g + horodatage du capteur
   end Accel_Sample;
 
   data Heading_Sample
   properties
-    Data_Size => 8 Bytes;    -- cap en degrés
+    Data_Size => 16 Bytes;   -- cap magnétique en degrés + instant de réception
   end Heading_Sample;
 
   data Step_Event
   properties
-    Data_Size => 8 Bytes;    -- instant du pas + amplitude
+    Data_Size => 16 Bytes;   -- instant du pic retenu + amplitude
   end Step_Event;
 
   data Position_Sample
   properties
-    Data_Size => 16 Bytes;   -- (Xk, Yk) en m + numéro de pas
+    Data_Size => 24 Bytes;   -- (Xk, Yk) en m, nombre de pas, distance parcourue
   end Position_Sample;
 
   -- ==========================================================================
-  -- 2. Matériel
+  -- 2. Matériel (iPhone)
   -- ==========================================================================
 
-  processor ARM_Cpu
+  processor Phone_Cpu
   properties
     Scheduling_Protocol => (RMS);
-  end ARM_Cpu;
+  end Phone_Cpu;
 
   memory Main_Memory
-  properties
-    Memory_Size => 512 MByte;
   end Main_Memory;
 
   bus System_Bus
   end System_Bus;
 
+  -- Accéléromètre : un échantillon toutes les 20 ms (REQ-FCT-01, REQ-EXT-01).
   device Accelerometer
   features
     Accel_Out: out data port Accel_Sample;
   end Accelerometer;
-  -- Cadence 20 ms (REQ-F-ACQ-01) : portée par le thread d'acquisition, AADL ne
-  -- définit pas de propriété de période pour un device.
 
+  -- Boussole fournie par iOS : envoie un nouveau cap quand il change d'au moins 1°
+  -- (environ 4 à 11 Hz pendant les essais). REQ-FCT-02.
   device Magnetometer
   features
     Heading_Out: out data port Heading_Sample;
   end Magnetometer;
 
+  -- Écran tactile : choix du point de départ sur le plan (REQ-FCT-05),
+  -- boutons Démarrer / Arrêter / Remettre à zéro (REQ-FCT-09, REQ-FCT-13).
   device Touchscreen
   features
     Start_Out: out data port Position_Sample;
   end Touchscreen;
 
+  -- Affichage : nombre de pas, position et trajectoire sur le plan (REQ-FCT-10/11/12).
   device Display
   features
     Pos_In: in data port Position_Sample;
@@ -80,7 +84,7 @@ public
   -- 3. Threads
   -- ==========================================================================
 
-  -- Lecture des capteurs, norme et filtrage d'entrée (REQ-F-ACQ-01/03).
+  -- Lecture de l'accéléromètre et du cap, journal de la session.
   thread Acquisition_Thread
   features
     Accel_In: in data port Accel_Sample;
@@ -91,52 +95,63 @@ public
     Dispatch_Protocol => Periodic;
     Period => 20 ms;
     Deadline => 20 ms;
-    Compute_Execution_Time => 5 us .. 15 us;
+    Compute_Execution_Time => 0.05 ms .. 1.4 ms;
     Priority => 40;
   end Acquisition_Thread;
 
-  -- Détection de pas V1 / V2 sur les mêmes échantillons. Périmètre du WCET (TIME-02).
+  -- Détection des pas (REQ-FCT-03/04) : norme, ligne de base 1 g, lissage, pic,
+  -- fusion des pics dans une fenêtre de 320 ms (version V2).
   thread Step_Detection_Thread
   features
     Sample_In: in data port Accel_Sample;
     Step_Out: out event data port Step_Event;
+  flows
+    f_pas: flow source Step_Out;
   properties
     Dispatch_Protocol => Periodic;
     Period => 20 ms;
     Deadline => 20 ms;
-    Compute_Execution_Time => 5 us .. 15 us;
+    Compute_Execution_Time => 0.05 ms .. 1.4 ms;
     Priority => 35;
   end Step_Detection_Thread;
 
-  -- Projection de la position (POS-02). Lancé à chaque pas confirmé : sporadique,
-  -- deux pas ne peuvent pas être séparés de moins de 320 ms (REQ-F-STEP-02).
+  -- Calcul de la position à chaque pas (REQ-FCT-06/07/08) :
+  --   cap au moment du pic, longueur L = k(A + B·f), Xk = Xk-1 + L·sin(cap), Yk = Yk-1 + L·cos(cap).
+  -- Déclenché par un pas ; deux pas sont séparés d'au moins 320 ms (Period = écart minimal).
   thread Dead_Reckoning_Thread
   features
     Step_In: in event data port Step_Event;
     Heading_In: in data port Heading_Sample;
     Start_In: in data port Position_Sample;
-    Pos_Out: out data port Position_Sample;
+    Pos_Out: out event data port Position_Sample;
+  flows
+    f_position: flow path Step_In -> Pos_Out;
   properties
     Dispatch_Protocol => Sporadic;
+    Period => 320 ms;
     Deadline => 320 ms;
-    Compute_Execution_Time => 5 us .. 15 us;
-    Priority => 20;
+    Compute_Execution_Time => 0.05 ms .. 1.4 ms;
+    Priority => 30;
   end Dead_Reckoning_Thread;
 
-  -- Rafraîchissement de l'affichage à 10 Hz (UI-01).
+  -- Affichage : rafraîchi toutes les 100 ms, et tout de suite à chaque nouveau pas
+  -- (Hybrid = périodique + déclenché par événement).
   thread UI_Thread
   features
-    Pos_In: in data port Position_Sample;
+    Pos_In: in event data port Position_Sample;
+    Screen_Out: out data port Position_Sample;
+  flows
+    f_affichage: flow sink Pos_In;
   properties
-    Dispatch_Protocol => Periodic;
+    Dispatch_Protocol => Hybrid;
     Period => 100 ms;
     Deadline => 100 ms;
-    Compute_Execution_Time => 5 us .. 15 us;
-    Priority => 10;
+    Compute_Execution_Time => 1 ms .. 80 ms;
+    Priority => 20;
   end UI_Thread;
 
   -- ==========================================================================
-  -- 4. Processus
+  -- 4. Processus (l'application)
   -- ==========================================================================
 
   process PDR_Process
@@ -154,14 +169,20 @@ public
     DR: thread Dead_Reckoning_Thread;
     UI: thread UI_Thread;
   connections
-    port Accel_In -> Acq.Accel_In;
-    port Heading_In -> Acq.Heading_In;
-    port Acq.Sample_Out -> Detect.Sample_In;
-    port Acq.Heading_Out -> DR.Heading_In;
-    port Detect.Step_Out -> DR.Step_In;
-    port Start_In -> DR.Start_In;
-    port DR.Pos_Out -> UI.Pos_In;
-    port DR.Pos_Out -> Pos_Out;
+    c_accel: port Accel_In -> Acq.Accel_In;
+    c_cap_in: port Heading_In -> Acq.Heading_In;
+    c_echant: port Acq.Sample_Out -> Detect.Sample_In;
+    c_cap: port Acq.Heading_Out -> DR.Heading_In;
+    c_pas: port Detect.Step_Out -> DR.Step_In;
+    c_depart: port Start_In -> DR.Start_In;
+    c_pos: port DR.Pos_Out -> UI.Pos_In;
+    c_ecran: port UI.Screen_Out -> Pos_Out;
+  flows
+    -- REQ-DR-EXT-06 : de la détection d'un pas à l'affichage de la nouvelle position, 250 ms au plus.
+    -- Mesuré sur l'iPhone : 77 ms au maximum (docs/wcet.md).
+    pas_vers_affichage: end to end flow Detect.f_pas -> c_pas -> DR.f_position -> c_pos -> UI.f_affichage {
+      Latency => 0 ms .. 250 ms;
+    };
   end PDR_Process.Impl;
 
   -- ==========================================================================
@@ -173,22 +194,22 @@ public
 
   system implementation PDR_System.Impl
   subcomponents
-    cpu: processor ARM_Cpu;
+    cpu: processor Phone_Cpu;
     mem: memory Main_Memory;
     bus0: bus System_Bus;
     accel: device Accelerometer;
     magneto: device Magnetometer;
     screen: device Touchscreen;
     display: device Display;
-    proc: process PDR_Process.Impl;
+    app: process PDR_Process.Impl;
   connections
-    port accel.Accel_Out -> proc.Accel_In;
-    port magneto.Heading_Out -> proc.Heading_In;
-    port screen.Start_Out -> proc.Start_In;
-    port proc.Pos_Out -> display.Pos_In;
+    s_accel: port accel.Accel_Out -> app.Accel_In;
+    s_cap: port magneto.Heading_Out -> app.Heading_In;
+    s_depart: port screen.Start_Out -> app.Start_In;
+    s_affich: port app.Pos_Out -> display.Pos_In;
   properties
-    Actual_Processor_Binding => (reference (cpu)) applies to proc;
-    Actual_Memory_Binding => (reference (mem)) applies to proc;
+    Actual_Processor_Binding => (reference (cpu)) applies to app;
+    Actual_Memory_Binding => (reference (mem)) applies to app;
   end PDR_System.Impl;
 
 end MI12_PDR;

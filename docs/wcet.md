@@ -1,70 +1,109 @@
-# Analyse temporelle (WCET) — mesure empirique
+# Analyse temporelle (WCET)
 
-> Source : `node scripts/wcet-bench.mjs` (2026-11-13, Windows, Node 24 / V8).
-> Ce document alimente `MI12_PDR.aadl` (`Compute_Execution_Time`) et le chapitre « analyse temporelle » du rapport.
+> Version finale du 2026-11-27. Exigences : `docs/Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx`.
+> Ce document donne les valeurs reportées dans `docs/modeling/MI12_PDR.aadl`.
 
-## Méthode
+## 1. Ce qu'on veut vérifier
 
-- Les fonctions PDR sont **pures** (`src/pdr/`) : on les importe directement en Node, sans React ni capteurs.
-- Mesure par **lots de 1000 appels** chronométrés avec `performance.now()`, divisés par le nombre d'appels : la granularité de l'horloge (~0,1 µs) rend toute mesure d'un appel isolé non significative.
-- 2000 lots par fonction (1000 pour le cas « tracé plein »), 50 lots de chauffe avant mesure.
-- Le « max » d'un lot inclut donc les pauses GC/ordonnanceur : c'est ce qui nous intéresse pour un WCET empirique.
+- Chaque échantillon de l'accéléromètre arrive toutes les **20 ms** (50 Hz, REQ-EXT-01).
+  Son traitement doit donc durer **nettement moins de 20 ms**, sinon on perd des échantillons.
+- Entre la détection d'un pas et la mise à jour de la position affichée, il doit s'écouler
+  **250 ms au plus** (REQ-DR-EXT-06).
 
-**Limite à écrire noir sur blanc dans le rapport** : JavaScript/Hermes n'est pas déterministe (GC, boucle d'événements, JIT), et Node/V8 est plus rapide que Hermes sur iPhone. Ce ne sont donc **pas** des bornes statiques, mais des maxima observés sur un grand nombre d'itérations, à majorer avant report dans l'AADL.
+## 2. Ce qui est mesuré
 
-## Résultats (µs par appel)
+Le traitement d'un échantillon se fait dans une seule fonction (le « callback » de
+l'accéléromètre) :
 
-| Fonction | moyenne | p50 | p95 | p99 | max |
-|---|---|---|---|---|---|
-| `StepDetector.process()` | 0,028 | 0,025 | 0,040 | 0,084 | 0,304 |
-| `HeadingFilter.push()` | 0,044 | 0,044 | 0,049 | 0,056 | 0,190 |
-| `HeadingReference.push()` | 0,004 | 0,004 | 0,006 | 0,006 | 0,120 |
-| `FusedHeading.pushGyro()` | 0,013 | 0,012 | 0,018 | 0,023 | 0,170 |
-| `FusedHeading.pushCompass()` | 0,053 | 0,051 | 0,059 | 0,106 | 0,218 |
-| `DeadReckoning.step()` (tracé court) | 0,085 | 0,080 | 0,104 | 0,254 | 0,453 |
-| `DeadReckoning.step()` (tracé plein, 2000 pts) | 0,092 | 0,081 | 0,096 | 0,149 | **4,08** |
+1. norme de l'accélération, ligne de base 1 g, lissage ;
+2. détection de pic (V2) ;
+3. si un pas est confirmé : cap à l'instant du pic, longueur du pas, nouvelle position ;
+4. écriture d'une ligne dans le journal.
 
-## Synthèse pour l'AADL
+Le cap est calculé par iOS (boussole) : il n'est **pas** dans notre périmètre.
 
-| Thread | Coût par tour | Occupation de la période |
+## 3. Méthode
+
+JavaScript n'est pas un langage temps réel : le ramasse-miettes (GC) et l'ordonnanceur peuvent
+interrompre le calcul à tout moment. On ne peut donc pas calculer un WCET théorique. On fait
+une **mesure empirique** (maximum observé sur beaucoup d'exécutions), de deux façons :
+
+| | Mesure A : sur PC | Mesure B : sur l'iPhone |
 |---|---|---|
-| `Step_Detection_Thread` (20 ms) = `process` + filtre cap | moyenne 0,072 µs, p99 0,141 µs, max 0,494 µs | 0,002 % |
-| `Dead_Reckoning_Thread` (sporadique, 1 pas) | moyenne 0,092 µs, max 4,08 µs | — |
+| Où | Node.js 24 (moteur V8) | dans l'application (moteur Hermes) |
+| Quoi | chaque fonction de `src/pdr/`, seule | le callback complet, à chaque échantillon |
+| Comment | lots de 1000 appels, 2000 lots (`npm run wcet`) | `performance.now()` au début et à la fin du callback ; on garde le max (« Traitement max ») |
+| Limite | V8 a un compilateur JIT, Hermes non : beaucoup plus rapide que le téléphone | ne couvre que les essais réalisés |
 
-Valeurs retenues dans l'AADL, avec marge ×3 pour Hermes et pour le GC :
+**La mesure B est la référence** : c'est le vrai téléphone, le vrai moteur, avec le GC.
+La mesure A sert à comparer les fonctions entre elles et à vérifier que leur coût est borné.
 
-```
-Acquisition_Thread     : Compute_Execution_Time => 5 us .. 15 us
-Step_Detection_Thread  : Compute_Execution_Time => 5 us .. 15 us
-Dead_Reckoning_Thread  : Compute_Execution_Time => 5 us .. 15 us
-```
+## 4. Résultats
 
-Toutes restent trois ordres de grandeur sous la contrainte `TIME-02` (WCET < 20 ms).
+### Mesure A — par fonction, sur PC (µs par appel, 2026-11-27)
 
-## Mesure embarquée : la référence (révisé le 2026-11-26)
+| Fonction | moyenne | p99 | max |
+|---|---|---|---|
+| `StepDetector.process()` (détection) | 0,042 | 0,102 | 0,273 |
+| `HeadingFilter.push()` (lissage du cap) | 0,044 | 0,061 | 0,242 |
+| `HeadingHistory.at()` (cap à l'instant du pic, pire cas) | 0,111 | 0,164 | 0,282 |
+| `StepLengthModel.next()` (longueur du pas) | 0,091 | 0,168 | 0,307 |
+| `DeadReckoning.step()` (nouvelle position, tracé plein) | 0,085 | 0,126 | 3,27 |
 
-> ⚠ Les sections ci-dessus (V8) **ne doivent pas** être reportées telles quelles dans l'AADL.
+Toutes les fonctions ont des boucles bornées (tampons de taille fixe) : leur coût ne grandit pas
+avec la durée de la marche. Le cas le plus cher est le tracé plein (2000 points) : on retire le
+plus ancien point à chaque pas.
 
-L'application affiche un « Traitement max » (71 µs à 1807 µs selon les essais du 2026-11-13). Contrairement à
-ce qui était écrit ici auparavant, ce chiffre **ne contient pas** le pont JS ni l'ordonnanceur : le chronomètre
-démarre *dans* le callback accéléromètre (`performance.now()` en première ligne) et s'arrête après la
-projection du pas. Il mesure donc le **traitement complet d'un échantillon sur l'iPhone, en Hermes**
-(détection, cap, longueur de pas, projection), GC compris. C'est la meilleure estimation disponible du WCET réel :
+### Mesure B — callback complet, sur l'iPhone (« Traitement max »)
 
-- V8 a un JIT, Hermes (Expo Go) n'en a pas : l'écart V8 → Hermes est bien supérieur au facteur ×3 retenu
-  auparavant (5–15 µs dans l'AADL sous-estimait d'environ deux ordres de grandeur) ;
-- les maxima embarqués (≈ 1–2 ms) correspondent à des pauses GC ou au premier appel (compilation paresseuse).
+| Essai (2026-11-27) | Traitement max |
+|---|---|
+| Calibration 20 m (1er essai après rechargement) | **1 320 µs** |
+| Rechargement suivant (immobile) | 1 151 µs |
+| 20 m ×3 | 111 / 89 / 77 µs |
+| Boucles ×3 | 96 / 108 / 110 µs |
 
-Valeur à retenir pour l'AADL : `Compute_Execution_Time => 0.1 ms .. 2 ms` (max observé arrondi), à remplacer
-par le max relevé pendant les essais du 2026-11-27 (ligne « Traitement max » de l'écran, voir
-`tests/protocole-essais.md`). La conclusion ne change pas : < 2 ms ≪ période de 20 ms.
+Les valeurs autour de **1,2–1,3 ms** apparaissent seulement au **premier essai après le
+rechargement** de l'application (compilation des fonctions au premier appel, GC). Ensuite le
+maximum reste vers **0,1 ms**.
 
-Contrainte temporelle des exigences finales : **REQ-DR-EXT-06** (délai pas → affichage ≤ 250 ms), mesurée
-directement dans l'application (ligne « Délai pas → affichage »).
+### Délai pas → affichage (REQ-DR-EXT-06)
 
-## Cas « tracé plein » (mémoire bornée)
+Mesuré dans l'application : du moment où l'algorithme confirme un pas jusqu'au rendu de
+l'écran qui l'affiche.
 
-Quand `trail` atteint `TRAIL_MAX_POINTS = 2000`, chaque pas fait un `push` + `shift` : le tableau est
-réalloué/décalé, d'où un coût moyen identique mais un max local plus élevé (4,08 µs contre 0,45 µs).
-C'est l'illustration concrète de la contrainte « boucles bornées » : la mémoire est bornée, donc le
-coût aussi, mais le décalage reste l'opération la plus chère du module.
+| Essais (7 captures) | Délai max |
+|---|---|
+| Calibration, 20 m ×3, boucles ×3 | 77 / 37 / 39 / 36 / 36 / 38 / 37 ms |
+
+**Maximum 77 ms ≤ 250 ms.** Aucun pas n'a dépassé 250 ms.
+
+Remarque : depuis le **pic** d'accélération, le délai est d'environ 360–380 ms, car la
+version V2 attend jusqu'à 320 ms avant de confirmer un pas (fusion des doubles pics). L'exigence
+parle de la détection « par l'algorithme », c'est-à-dire de la confirmation : c'est ce délai-là
+qui est comparé à 250 ms.
+
+## 5. Valeurs retenues pour l'AADL
+
+On prend le pire cas mesuré sur l'iPhone, **arrondi à 1,4 ms**, comme borne de chaque thread
+de calcul. C'est volontairement pessimiste : en réalité les trois threads se partagent ces 1,32 ms.
+
+| Thread AADL | Période | Compute_Execution_Time | Occupation au pire |
+|---|---|---|---|
+| `Acquisition_Thread` | 20 ms | 0,05 ms .. 1,4 ms | 7 % |
+| `Step_Detection_Thread` | 20 ms | 0,05 ms .. 1,4 ms | 7 % |
+| `Dead_Reckoning_Thread` | ≥ 320 ms (sporadique) | 0,05 ms .. 1,4 ms | < 0,5 % |
+| `UI_Thread` | 100 ms + à chaque pas | 1 ms .. 80 ms | — |
+
+Même en additionnant les trois threads de calcul (4,2 ms), on reste **bien en dessous de
+20 ms**. Pour l'affichage, la borne de 80 ms vient du délai max mesuré (77 ms).
+
+## 6. Limites
+
+- Ce sont des **maxima observés**, pas des bornes garanties.
+- Les mesures B couvrent 9 essais d'une même journée, sur un seul iPhone.
+- Le coût du rendu de l'écran dépend de React Native et n'est mesuré que globalement (délai
+  pas → affichage).
+- Une ancienne version de ce document reportait 5–15 µs dans l'AADL, à partir des seules
+  mesures sur PC : c'était **sous-estimé d'environ 100 fois**. La valeur sur le téléphone est
+  celle à retenir.

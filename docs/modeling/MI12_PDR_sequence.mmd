@@ -1,63 +1,72 @@
-%% MI12 PDR - Diagramme de séquence (source Mermaid, à éditer sur mermaid.live)
-%% Reconstruit le 2026-11-13 à partir de docs/context.md §4.1.
-%% Corrections intégrées : flux du cap θk vers le calculateur, lecture des capteurs
-%% uniquement via le sous-système d'acquisition, rejet d'échantillon en auto-message,
-%% périmètre WCET limité à la détection de pas, paramètres alignés sur les exigences V2.
+%% MI12 PDR - Diagramme de séquence (Mermaid ; aperçu sur https://mermaid.live)
+%% Version finale du 2026-11-27, conforme au code de l'application.
+%% Exigences : docs/Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx
 sequenceDiagram
     autonumber
     actor U as Utilisateur
-    participant UI as Interface & Carte 2D
-    participant DR as Calculateur Dead Reckoning
-    participant POD as Module Podométrie
-    participant ACQ as Sous-système Acquisition
-    participant CAP as Capteurs MEMS
+    participant UI as Interface (plan PG1)
+    participant DR as Calcul de position
+    participant POD as Détection de pas
+    participant ACQ as Acquisition
+    participant CAP as Capteurs (accéléromètre, boussole iOS)
 
-    Note over U,CAP: Phase 1 - Initialisation (REQ-F-INIT-01 / INIT-02)
+    Note over U,CAP: Phase 1 - Démarrage et initialisation
 
-    U->>UI: choisit le départ (X0, Y0) sur le plan
-    UI->>UI: L = 0,75 m (bornes 0,7 - 0,9 m, POS-01)
-    UI->>ACQ: démarre l'acquisition (Te = 20 ms, TIME-01)
-    ACQ->>CAP: lecture accéléromètre + boussole
-    CAP-->>ACQ: (ax, ay, az) en g, cap brut
-    ACQ->>DR: cap brut + échantillons
-    DR->>DR: θ0 = moyenne circulaire sur 1 s à l'arrêt (INIT-02)
+    U->>UI: choisit le départ sur le plan (par défaut : coin du hall d'accueil) [REQ-FCT-05]
+    U->>UI: appuie sur « Démarrer » [REQ-FCT-09]
+    UI->>ACQ: lance l'acquisition (un échantillon toutes les 20 ms) [REQ-EXT-01]
+    ACQ->>CAP: abonnement accéléromètre + boussole
+    CAP-->>ACQ: premiers caps magnétiques
+    ACQ->>DR: caps reçus pendant 1 s (téléphone immobile)
+    DR->>DR: θ0 = moyenne des caps sur 1 s (information)
+    Note right of DR: Le plan est calé sur la boussole :<br/>haut du plan = 33° magnétique.
+    DR-->>UI: « suivi actif »
 
-    alt écart-type > 0,05 g (le porteur bouge)
-        DR-->>UI: demande de rester immobile
-    else porteur immobile
-        DR-->>UI: θ0 acquis, prêt à démarrer
-    end
+    Note over U,CAP: Phase 2 - Marche (boucle toutes les 20 ms)
 
-    Note over U,CAP: Phase 2 - Boucle de marche (Te = 20 ms, 50 Hz)
+    loop chaque échantillon de l'accéléromètre
+        CAP-->>ACQ: (ax, ay, az) en g + horodatage du capteur [REQ-FCT-01]
+        ACQ->>POD: échantillon
+        POD->>POD: norme ‖a‖, ligne de base 1 g (1 s), lissage (100 ms)
+        POD->>POD: pic local > 0,15 g ? fusion des pics à moins de 320 ms (V2) [REQ-FCT-03]
 
-    loop toutes les 20 ms
-        ACQ->>CAP: lecture des capteurs (ACQ-01 / ACQ-02)
-        CAP-->>ACQ: (ax, ay, az) et cap
-
-        ACQ->>ACQ: ‖a‖ = √(ax²+ay²+az²) (ACQ-03)
-        ACQ->>POD: norme + horodatage
-
-        POD->>POD: baseline 1 g (moyenne 50 pts = 1 s)
-        POD->>POD: lissage 5 pts (100 ms)
-        POD->>POD: détection de pic local (V1) / fenêtre 320 ms (V2)
-        Note right of POD: périmètre du WCET (TIME-02 < 20 ms)
-
-        ACQ->>DR: cap courant θk (≥ 10 Hz)
-
-        alt pas confirmé
-            POD->>DR: événement « pas » (amplitude, instant)
-            DR->>DR: Xk = Xk-1 + L·sin θk
-            DR->>DR: Yk = Yk-1 + L·cos θk
-            DR-->>UI: nouvelle position (Xk, Yk) + trace
-            UI->>UI: met à jour la carte 2D
-        else échantillon rejeté
-            POD->>POD: rejet (intervalle < 320 ms ou sous le seuil 0,15 g)
+        opt la boussole envoie un nouveau cap (quand il change d'au moins 1°)
+            CAP-->>ACQ: cap magnétique [REQ-FCT-02]
+            ACQ->>DR: cap lissé, gardé dans un historique court
         end
+
+        alt un pas est confirmé
+            POD->>DR: événement « pas » (instant du pic) [REQ-FCT-04]
+            DR->>DR: cap au moment du pic (historique) [REQ-FCT-07]
+            DR->>DR: fréquence de pas f, longueur L = k(A + B·f) [REQ-FCT-06]
+            DR->>DR: Xk = Xk-1 + L·sin(cap), Yk = Yk-1 + L·cos(cap) [REQ-FCT-08]
+            DR-->>UI: nouvelle position, nombre de pas, distance
+            UI->>UI: affiche tout de suite la position et la trajectoire [REQ-FCT-10/11/12]
+            Note right of UI: délai pas → affichage ≤ 250 ms<br/>(mesuré : 77 ms max) [REQ-DR-EXT-06]
+        else pas de pas sur cet échantillon
+            POD->>POD: rien à faire
+        end
+
+        ACQ->>ACQ: une ligne dans le journal de la session
     end
 
-    U->>UI: appuie sur « Arrêter »
-    UI->>ACQ: arrête l'acquisition
-    DR-->>UI: position finale + écart de fermeture
+    Note over U,CAP: Phase 3 - Fin de la session
 
-    Note over U,CAP: Hors périmètre WCET : le cap est fourni par iOS (boussole fusionnée),
-    Note over U,CAP: et le rendu de la carte est délégué à l'interface.
+    U->>UI: appuie sur « Arrêter » [REQ-FCT-09]
+    UI->>ACQ: arrête l'acquisition
+    UI-->>U: pas, distance estimée, écart de fermeture [REQ-DR-EXT-03/04]
+
+    opt calibration de la longueur de pas (parcours de longueur connue)
+        U->>UI: saisit la distance réelle, appuie sur « Calibrer »
+        UI->>DR: k ← k × distance réelle / distance estimée (enregistré sur le téléphone)
+    end
+
+    opt export du journal
+        U->>UI: « Exporter le journal CSV »
+        UI-->>U: fichier CSV (feuille de partage iOS)
+    end
+
+    U->>UI: « Remettre à zéro » avant un nouveau parcours [REQ-FCT-13]
+    UI->>DR: efface la position et la trajectoire
+
+    Note over U,CAP: Aucun appel GPS : la position vient seulement des pas et du cap [REQ-DR-EXT-07]
