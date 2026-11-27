@@ -85,7 +85,7 @@ export default function HomeScreen() {
   const [ui, setUi] = useState<UiState>(EMPTY);
 
   // Carte : plan intérieur (image) ou carte du monde native (Apple Plans, outil de mise au point)
-  const [kind, setKind] = useState<'plan' | 'map'>('plan');
+  const [kind, setKind] = useState<'plan' | 'map'>('map'); // carte du monde (Apple Plans) par défaut ; plan PG1 en option
   const [mapType, setMapType] = useState<MType>('satellite');
   const [startGeo, setStartGeo] = useState<Geo | null>(START_GEO);
   const [useFusion, setUseFusion] = useState(false);
