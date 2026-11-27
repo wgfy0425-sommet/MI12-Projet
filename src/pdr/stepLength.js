@@ -2,14 +2,28 @@ import { CONFIG } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+// Médiane des n premiers éléments (n <= 4 : tri par insertion sur une copie, coût borné).
+function median(buf, n) {
+  const a = [];
+  for (let j = 0; j < n; j++) {
+    const v = buf[j];
+    let k = a.length;
+    while (k > 0 && a[k - 1] > v) k -= 1;
+    a.splice(k, 0, v);
+  }
+  return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2;
+}
+
 // Longueur de chaque pas à partir des caractéristiques de la marche (fréquence de pas)
 // et de paramètres de calibration (REQ-FCT-06).
 //
-//   f   = 1000 / moyenne des STEP_FREQ_WINDOW derniers intervalles entre pas (ms)
+//   f   = 1000 / médiane des STEP_FREQ_WINDOW derniers intervalles entre pas (ms)
 //   L   = k · (A + B · f)          borné à [STEP_LEN_MIN_M, STEP_LEN_MAX_M]
 //
 // Un intervalle plus long que STEP_MAX_INTERVAL_MS signifie que le piéton s'est arrêté :
-// on oublie l'historique et on repart de STEP_FREQ_DEFAULT_HZ.
+// on oublie l'historique et on repart de STEP_FREQ_DEFAULT_HZ. Un intervalle plus court que
+// STEP_FREQ_MIN_INTERVAL_MS n'est pas un pas de marche (double pic au démarrage, essai du
+// 2026-11-27 : 120 ms -> 3 Hz -> L = 1,05 m) : il n'entre pas dans l'estimation.
 // Tampon de taille fixe : coût O(STEP_FREQ_WINDOW) par pas, borné.
 export class StepLengthModel {
   constructor(k = 1, cfg = CONFIG) {
@@ -50,7 +64,7 @@ export class StepLengthModel {
       if (dt > c.STEP_MAX_INTERVAL_MS) {
         this.n = 0; // arrêt : la fréquence d'avant ne décrit plus la marche
         this.i = 0;
-      } else if (dt > 0) {
+      } else if (dt >= c.STEP_FREQ_MIN_INTERVAL_MS) {
         this.buf[this.i] = dt;
         this.i = (this.i + 1) % this.buf.length;
         if (this.n < this.buf.length) this.n += 1;
@@ -59,11 +73,7 @@ export class StepLengthModel {
     this.lastT = tMs;
 
     let f = c.STEP_FREQ_DEFAULT_HZ;
-    if (this.n > 0) {
-      let sum = 0;
-      for (let j = 0; j < this.n; j++) sum += this.buf[j];
-      f = 1000 / (sum / this.n);
-    }
+    if (this.n > 0) f = 1000 / median(this.buf, this.n);
     this.freq = clamp(f, c.STEP_FREQ_MIN_HZ, c.STEP_FREQ_MAX_HZ);
     this.length = this.lengthAt(this.freq);
     return this.length;

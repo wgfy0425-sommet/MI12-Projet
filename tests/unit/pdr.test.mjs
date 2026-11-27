@@ -103,6 +103,30 @@ describe('StepDetector (REQ-FCT-03/04)', () => {
   });
 });
 
+describe('StepDetector V2_ANCHOR (fusion autour du pic maximal)', () => {
+  // Démarrage de l'essai 5-3 : pics à 2300 (faible), 2600 (moyen), 2720 (fort) ms.
+  const start = (t) => {
+    const ms = t * 1000;
+    const bump = (c, a) => a * Math.exp(-0.5 * ((ms - c) / 25) ** 2);
+    return 1 + bump(2300, 0.35) + bump(2600, 0.5) + bump(2720, 1.0);
+  };
+  test("'first' : un seul pas physique compté deux fois", () => {
+    const { v2T } = run(start, 4, new StepDetector({ ...CONFIG, V2_ANCHOR: 'first' }));
+    assert.equal(v2T.length, 2);
+  });
+  test("'max' : fusionné en un seul pas, daté par le pic fort", () => {
+    const { v2T } = run(start, 4, new StepDetector({ ...CONFIG, V2_ANCHOR: 'max' }));
+    assert.equal(v2T.length, 1);
+    assert.ok(Math.abs(v2T[0] - 2720) <= 3 * TE, `v2T = ${v2T[0]}`);
+  });
+  test("'max' : marche régulière inchangée", () => {
+    const sig = (t) => 1 + 0.3 * Math.sin(2 * Math.PI * 1.8 * t);
+    const a = run(sig, 20, new StepDetector({ ...CONFIG, V2_ANCHOR: 'first' })).det.stepsV2;
+    const b = run(sig, 20, new StepDetector({ ...CONFIG, V2_ANCHOR: 'max' })).det.stepsV2;
+    assert.equal(a, b);
+  });
+});
+
 describe('RateMeter (REQ-EXT-01)', () => {
   test('flux à 20 ms → 50 Hz', () => {
     const r = new RateMeter(50);
@@ -146,6 +170,21 @@ describe('StepLengthModel (REQ-FCT-06)', () => {
     m.setK(10);
     assert.equal(m.k, CONFIG.CALIB_K_MAX);
     assert.ok(m.lengthAt(100) <= CONFIG.STEP_LEN_MAX_M);
+  });
+  test('intervalle trop court (double pic au démarrage) : ignoré pour la fréquence', () => {
+    const m = new StepLengthModel();
+    m.next(0);
+    const L = m.next(120); // essai 5-3 du 2026-11-27 : deux pics à 120 ms
+    assert.equal(m.freq, CONFIG.STEP_FREQ_DEFAULT_HZ);
+    assert.ok(Math.abs(L - 0.715) < 1e-9);
+    m.next(120 + 540);
+    assert.ok(Math.abs(m.freq - 1000 / 540) < 1e-9); // mesuré depuis le dernier pic
+  });
+  test('médiane : un intervalle aberrant ne déplace pas la fréquence', () => {
+    const m = new StepLengthModel();
+    for (const t of [0, 550, 1100, 1650]) m.next(t);
+    m.next(1650 + 1400); // hésitation (< STEP_MAX_INTERVAL_MS)
+    assert.ok(Math.abs(m.freq - 1000 / 550) < 1e-9);
   });
   test('calibrateK : distance réelle / estimée, bornée, refuse les essais vides', () => {
     assert.ok(Math.abs(calibrateK(1, 20, 18) - 20 / 18) < 1e-12);

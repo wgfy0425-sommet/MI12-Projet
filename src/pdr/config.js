@@ -12,6 +12,11 @@ export const CONFIG = {
   SMOOTH_WINDOW: 5,            // lissage 100 ms
   PEAK_THRESHOLD_G: 0.15,      // seuil de pic
   MIN_STEP_INTERVAL_MS: 320,   // V2 : fenêtre de fusion des pics ; V1 l'ignore
+  // Ancre de la fenêtre V2 : 'first' = premier pic du groupe (version d'origine) ;
+  // 'max' = pic d'amplitude maximale (la fenêtre est prolongée si un pic plus fort arrive),
+  // ce qui garantit >= MIN_STEP_INTERVAL_MS entre les pics retenus de deux pas.
+  // Comparaison hors ligne : node scripts/replay.mjs (tests/data/*.csv).
+  V2_ANCHOR: 'first',
 
   // --- Longueur de pas (REQ-FCT-06) ---
   // Modèle linéaire en fréquence de pas : L = k · (A + B · f), borné.
@@ -24,8 +29,9 @@ export const CONFIG = {
   STEP_LEN_B_M_PER_HZ: 0.25,
   STEP_FREQ_DEFAULT_HZ: 1.8,   // fréquence supposée tant qu'on n'a pas deux pas consécutifs
   STEP_FREQ_MIN_HZ: 1.0,
-  STEP_FREQ_MAX_HZ: 3.0,
-  STEP_FREQ_WINDOW: 4,         // fréquence = moyenne des 4 derniers intervalles
+  STEP_FREQ_MAX_HZ: 2.5,       // marche rapide ≈ 2,2 Hz ; au-delà ce n'est plus de la marche
+  STEP_FREQ_WINDOW: 4,         // fréquence = médiane des 4 derniers intervalles
+  STEP_FREQ_MIN_INTERVAL_MS: 400, // intervalle plus court = artefact (double pic au démarrage) : ignoré
   STEP_MAX_INTERVAL_MS: 1500,  // intervalle plus long = arrêt : on oublie l'historique
   STEP_LEN_MIN_M: 0.4,
   STEP_LEN_MAX_M: 1.1,

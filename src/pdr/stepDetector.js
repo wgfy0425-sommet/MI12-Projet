@@ -48,6 +48,11 @@ export class StepDetector {
     this.lastStepT = 0;   // instant du pic retenu pour le dernier pas V2
   }
 
+  // Instant à partir duquel la fenêtre de fusion est comptée (voir CONFIG.V2_ANCHOR).
+  _anchor() {
+    return this.cfg.V2_ANCHOR === 'max' ? this.pendPeakT : this.pendStart;
+  }
+
   _closeWindow() {
     this.pending = false;
     this.stepsV2 += 1;
@@ -82,7 +87,7 @@ export class StepDetector {
           v1T = this.prev1T;
           this.stepsV1 += 1;
           // fenêtre déjà échue avant ce pic : on confirme le groupe précédent
-          if (this.pending && this.prev1T - this.pendStart >= W) {
+          if (this.pending && this.prev1T - this._anchor() >= W) {
             v2 = this._closeWindow();
             v2T = this.lastStepT;
           }
@@ -98,7 +103,7 @@ export class StepDetector {
         }
       }
     }
-    if (this.pending && t - this.pendStart >= W) {
+    if (this.pending && t - this._anchor() >= W) {
       v2 = this._closeWindow();
       v2T = this.lastStepT;
     }
