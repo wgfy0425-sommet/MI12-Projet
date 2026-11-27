@@ -14,7 +14,10 @@ export const PLAN = {
   //    dans la direction refDirectionDeg du plan (° depuis le haut, sens horaire ; boutons ±15°).
   //  - upBearingMagDeg = nombre : cap magnétique du haut du plan ; la boussole est alors
   //    utilisée en absolu (cap plan = cap magnétique − upBearingMagDeg), sans dépendre de θ0.
-  upBearingMagDeg: null as number | null,
+  // Mesuré le 2026-11-27 au point de départ, face au couloir vers J (haut du plan) :
+  // boussole 33,6°, θ0 (moyenne 1 s) 32,2°. Cohérent avec l'axe de l'aile J mesuré pendant les
+  // essais (≈ 125° magnétique -> 92° sur le plan, c.-à-d. horizontal comme sur le plan).
+  upBearingMagDeg: 33 as number | null,
   refDirectionDeg: 0,
   defaultStart: PG1.start, // hall d'accueil (même point physique que START_GEO)
 };
