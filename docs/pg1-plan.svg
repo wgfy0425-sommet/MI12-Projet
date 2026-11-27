@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 646 939" width="646" height="939" font-family="Helvetica, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fbfbf9"/>
+<circle cx="521.7" cy="573.6" r="81.3" fill="#e8ecf2" stroke="#4a5568" stroke-width="2.5"/>
+<circle cx="120.8" cy="818.6" r="107.3" fill="#e8ecf2" stroke="#4a5568" stroke-width="2.5"/>
+<polygon points="112.9,14.7 278.9,14.7 303.7,22.6 448.3,121.9 448.3,297.0 397.5,297.0 397.5,257.5 222.4,152.4 112.9,152.4" fill="#e8ecf2" stroke="#4a5568" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="118.6,297.0 540.9,297.0 540.9,423.4 118.6,423.4" fill="#e8ecf2" stroke="#4a5568" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="180.7,516.0 394.1,566.8 399.7,649.3 171.6,618.8" fill="#e8ecf2" stroke="#4a5568" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="420.1,573.6 632.3,573.6 632.3,664.0 422.3,664.0" fill="#e8ecf2" stroke="#4a5568" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="194.2,739.6 278.9,722.7 293.6,792.7 216.8,869.5" fill="#e8ecf2" stroke="#4a5568" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="399.7,423.4 422.3,423.4 422.3,664.0 399.7,649.3" fill="#fdf3d8" stroke="#4a5568" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="295.8,647.0 399.7,649.3 422.3,664.0 422.3,792.7 293.6,792.7 273.3,750.9 298.1,711.4" fill="#fdf3d8" stroke="#4a5568" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="70.0" y="106.0" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">I</text>
+<text x="81.3" y="382.8" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">J</text>
+<text x="132.1" y="597.3" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">K</text>
+<text x="-3.4" y="783.5" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">L</text>
+<text x="357.9" y="702.8" font-size="24"  fill="#2d3748" text-anchor="middle">Accueil</text>
+<line x1="131.0" y1="457.3" x2="402.0" y2="457.3" stroke="#d33" stroke-width="3" stroke-dasharray="8 6"/>
+<text x="266.5" y="483.3" font-size="20" fill="#d33" text-anchor="middle">référence d'échelle 27.1 m</text>
+<circle cx="357.9" cy="734.0" r="9" fill="#0a7" stroke="#fff" stroke-width="3"/>
+<text x="371.9" y="764.0" font-size="20" fill="#0a7">départ</text>
+<line x1="505.88333333333344" y1="914.4666666666667" x2="605.8833333333334" y2="914.4666666666667" stroke="#2d3748" stroke-width="4"/>
+<text x="555.8833333333334" y="901.4666666666667" font-size="22" fill="#2d3748" text-anchor="middle">10 m</text>
+<text x="20" y="924.4666666666667" font-size="16" fill="#718096">PG1 (UTC) — tracé schématique d'après le plan d'évacuation</text>
+</svg>

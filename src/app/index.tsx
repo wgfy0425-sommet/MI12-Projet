@@ -347,11 +347,14 @@ export default function HomeScreen() {
             const Lauto = slm.current.next(peakT);
             Lk = lenModeRef.current === 'auto' ? Lauto : Lref.current;
             // Carte du monde : haut = nord -> cap magnétique + déclinaison.
-            // Plan intérieur : θ0 correspond à refDir sur le plan.
+            // Plan intérieur : soit calé sur le nord magnétique (PLAN.upBearingMagDeg),
+            // soit relatif à θ0 (l'utilisateur regardait refDir sur le plan à l'initialisation).
             usedDeg =
               kindRef.current === 'map'
                 ? normDeg(baseDeg + CONFIG.MAG_DECLINATION_DEG)
-                : normDeg(baseDeg - th0 + refDirRef.current);
+                : PLAN.upBearingMagDeg !== null
+                  ? normDeg(baseDeg - PLAN.upBearingMagDeg)
+                  : normDeg(baseDeg - th0 + refDirRef.current);
             dr.current.step(usedDeg, Lk); // REQ-FCT-08
             applied = true;
             pendingLat.current = { steps: dr.current.steps, tConfirm: performance.now(), peakAge };
@@ -463,7 +466,7 @@ export default function HomeScreen() {
         longueur: lenMode === 'auto' ? `auto L = k(A + B f), k = ${kRun.current.toFixed(3)}, A = ${CONFIG.STEP_LEN_A_M}, B = ${CONFIG.STEP_LEN_B_M_PER_HZ}` : `fixe ${L.toFixed(2)} m`,
         k_apres_calibration: calibDone ? k.toFixed(3) : '',
         theta0_deg: ui.theta0 == null ? '' : ui.theta0.toFixed(1),
-        regard_initial_plan_deg: refDir,
+        orientation_plan: PLAN.upBearingMagDeg !== null ? `absolue, haut = ${PLAN.upBearingMagDeg}° mag` : `θ0, regard initial ${refDir}°`,
         depart_m: `${ui.x0.toFixed(2)} ; ${ui.y0.toFixed(2)}`,
         depart_geo: kind === 'map' && startGeo ? `${startGeo.latitude} ; ${startGeo.longitude}` : '',
         pas: ui.steps,
@@ -527,7 +530,9 @@ export default function HomeScreen() {
         <Text style={s.mono}>Journal : {ui.logRows} échantillons</Text>
       </View>
 
-      {kind === 'plan' ? (
+      {kind === 'plan' && PLAN.upBearingMagDeg !== null ? (
+        <Text style={s.hint}>Plan calé sur la boussole : haut du plan = {PLAN.upBearingMagDeg}° magnétique. Le regard initial est sans effet.</Text>
+      ) : kind === 'plan' ? (
         <View style={s.row}>
           <Pressable style={s.btnSmall} disabled={running} onPress={() => setRefDir((v) => normDeg(v - 15))}>
             <Text style={s.btnText}>−15°</Text>

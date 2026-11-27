@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Image, Pressable, StyleSheet, LayoutChangeEvent } from 'react-native';
 import Svg, { Polyline, Circle } from 'react-native-svg';
 import { MapSource, Pt } from './mapSources';
+import { PlanDrawing } from './PlanDrawing';
 
 type Props = {
   source: MapSource;
@@ -47,7 +48,7 @@ export function TrajectoryMap({ source, trail, start, disabled, onPick, onImageL
     <Pressable
       onLayout={onLayout}
       onPress={handlePress}
-      style={{ width: '100%', height: h || undefined, borderRadius: 8, overflow: 'hidden', backgroundColor: '#ddd' }}
+      style={{ width: '100%', height: h || undefined, borderRadius: 8, overflow: 'hidden', backgroundColor: source.drawing ? '#fbfbf9' : '#ddd' }}
     >
       {source.image ? (
         <Image
@@ -68,6 +69,15 @@ export function TrajectoryMap({ source, trail, start, disabled, onPick, onImageL
           viewBox={`0 0 ${source.widthPx} ${source.heightPx}`}
           pointerEvents="none"
         >
+          {source.drawing && (
+            <PlanDrawing
+              shapes={source.drawing.shapes}
+              labels={source.drawing.labels}
+              widthM={source.drawing.widthM}
+              toPx={(p) => toPx(p)}
+              pxPerM={1 / source.metersPerPixel}
+            />
+          )}
           {trail.length > 1 && (
             <Polyline points={pts} fill="none" stroke="#e11" strokeWidth={r * 0.45} strokeLinejoin="round" strokeLinecap="round" />
           )}

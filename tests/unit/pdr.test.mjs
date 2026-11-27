@@ -275,3 +275,28 @@ describe('Cap (REQ-FCT-02/07)', () => {
     assert.equal(h.at(50), 20);
   });
 });
+
+describe('Plan PG1 (REQ-FCT-05/11/12)', async () => {
+  const { PG1, inPoly, SCALE_REF_M } = await import('../../src/map/pg1Plan.ts');
+  test("le repère d'échelle mesure bien 27,1 m", () => {
+    const [a, b] = PG1.scaleRef;
+    assert.ok(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - SCALE_REF_M) < 1e-9);
+  });
+  test('toutes les formes sont dans le cadre du plan', () => {
+    for (const s of PG1.shapes) {
+      const pts = s.kind === 'poly' ? s.pts : [{ x: s.c.x - s.r, y: s.c.y - s.r }, { x: s.c.x + s.r, y: s.c.y + s.r }];
+      for (const p of pts) assert.ok(p.x >= 0 && p.y >= 0 && p.x <= PG1.widthM && p.y <= PG1.heightM, JSON.stringify(p));
+    }
+  });
+  test("le départ est dans le hall d'accueil", () => {
+    const hall = PG1.shapes.find((s) => s.kind === 'poly' && s.role === 'hall');
+    assert.ok(hall && hall.kind === 'poly' && inPoly(PG1.start, hall.pts));
+  });
+  test('ordre de grandeur : aile J ≈ 42 m de long', () => {
+    const J = PG1.shapes[3];
+    assert.ok(J.kind === 'poly');
+    const xs = J.pts.map((p) => p.x);
+    const len = Math.max(...xs) - Math.min(...xs);
+    assert.ok(len > 38 && len < 46, `J = ${len.toFixed(1)} m`);
+  });
+});

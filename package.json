@@ -48,7 +48,8 @@
     "lint": "expo lint",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/unit/*.test.mjs\"",
     "wcet": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wcet-bench.mjs",
-    "replay": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/replay.mjs"
+    "replay": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/replay.mjs",
+    "plan:svg": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/plan-svg.mjs"
   },
   "private": true
 }
