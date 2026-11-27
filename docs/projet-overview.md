@@ -43,7 +43,7 @@
 
 ```
 mi12-pdr/
-├── assets/pg1_plan.png          20 m × 12 m 占位平面图（待换真图）
+├── src/map/pg1Plan.ts           PG1 矢量平面图（按疏散平面图描绘，比例尺 27.1 m）
 ├── docs/                        上下文、WCET、建模文件
 ├── scripts/                     离线工具（仿真 / WCET / 需求生成）
 ├── tests/                       真机测试记录 + 截图证据
@@ -188,7 +188,7 @@ WCET（Node/V8 实测，×3 余量后写入 AADL）：
 | A2 | **报告** | 章节：需求 V1→V2、UML、AADL、WCET、测试结果、écarts（iOS、罗盘替代陀螺、L 常数）、局限 |
 | A3 | **10 min 答辩 PPT** | 与报告同结构，重点演示现场闭合率 |
 | A4 | **AADL 在 OSATE 校验** | 需确认 `Data_Size`/`Compute_Execution_Time`/`Deadline` 与绑定是否只报警告 |
-| A5 | **真 PG1 平面图 + 比例尺** | 现有 `pg1_plan.png` 是 20×12 m 占位图；替换后要改 `widthPx/heightPx/metersPerPixel` |
+| A5 | ~~真 PG1 平面图 + 比例尺~~ | 已完成（2026-11-27）：`src/map/pg1Plan.ts`，导出 `npm run plan:svg` → `docs/pg1-plan.svg` |
 | A6 | **ReqView 打开 v2 核对并冻结** | 供 TD 检查 |
 | A7 | **给教师发邮件** | 确认 iOS 定位授权问题 |
 
@@ -240,7 +240,7 @@ python scripts/dump_docx.py <docx> <out.txt>  # 提取 Word 文本（调试用�
 | 改检测逻辑 | `src/pdr/stepDetector.js` |
 | 改航向或启用陀螺融合 | `src/pdr/heading.js` + `ENABLE_GYRO_FUSION` |
 | 改界面读数 | `src/app/index.tsx` |
-| 换平面图 / 改比例尺 | `src/map/planConfig.ts` + `assets/pg1_plan.png` |
+| 换平面图 / 改比例尺 / 方向 | `src/map/pg1Plan.ts`（几何、SCALE_REF_M）+ `src/map/planConfig.ts`（upBearingMagDeg） |
 | 改起点锚点 | `src/map/startConfig.ts` |
 | 需求 | `docs/modeling/*.reqw`、`docs/context.md` §3 |
 | 建模 | `docs/modeling/MI12_PDR_sequence.mmd`、`MI12_PDR.aadl` |
