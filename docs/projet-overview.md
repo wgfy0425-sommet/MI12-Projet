@@ -109,22 +109,23 @@ Compass (watchHeadingAsync) ─► HeadingFilter(α=0,2) ─► 航向 θk
 | `HEADING_FALLBACK_DEG` | 15° | 融合偏离罗盘过多时位置回退到罗盘 |
 | `TRAIL_MAX_POINTS` | 2000 | 轨迹点数上限（内存有界） |
 
-## 6. 界面上每个读数的含义
+## 6. 界面（2026-11-27 重新设计）
 
-| 显示 | 含义 |
-|---|---|
-| `NN pas` | V1 或 V2 确认的步数（由「Algorithme actif」决定，默认 V2） |
-| `Détectés : V1 = a  V2 = b` | 两个检测器各自的计数，同时运行、同一批样本 |
-| `ΔX / ΔY`（地图模式）或 `X / Y`（平面图模式） | 相对起点（地图）或图面绝对坐标（平面图），单位 m |
-| `Départ = (x0, y0)` | 轨迹首点坐标 |
-| `Fermeture = d m (p % de L m)` | **闭合误差**：当前点与起点的距离、占估计行程的百分比（PERF-02 现场判据） |
-| `Boussole / θ0` | 当前平滑航向、启动时静止 1 s 得到的参考航向 |
-| `Cap utilisé` | 位置计算用的是「boussole」还是「fusion gyro」 |
-| `Fréquence du cap = x,x Hz` | 最近 20 个航向样本的实测刷新率（用于验证 TIME-04 ≥ 10 Hz） |
-| `Acc. dyn.` | 当前动态加速度（g），静止时应接近 0 |
-| `Traitement max` | 加速度回调的最长耗时（**不是 WCET**，见 §12） |
-| `L = 0,xx m` | 当前步长，`L −/+` 每次 0,01 |
-| 按钮 | 地图切换、显示类型、锚点重定、V1/V2、启动/停止/清零、平面图 ±15° 初始朝向 |
+**主界面**（简洁，用于演示）：
+- 全屏地图：默认 Apple 地图（标准样式），可在「Réglages」切到 PG1 平面图。绿点 = 起点，蓝线 = 轨迹，蓝点 = 当前估计位置。
+- 顶部：状态胶囊（灰 = 就绪/提示，橙 = 初始化中请静止，绿 = 跟踪中）+ 右上角「Réglages et essais」按钮。
+- 底部浮动卡片：**步数 / 距离 / 航向（含方位字母）**，以及三个按钮：清零（REQ-FCT-13）、开始/停止（REQ-FCT-09）、回到当前位置（仅地图模式）。
+- iOS 26 上浮层使用 Liquid Glass（expo-glass-effect），旧系统退化为半透明白底；支持深色模式。
+
+**「Réglages et essais」页**（iOS 原生 page sheet，下拉即可关闭；运行中设置项锁定）：
+- Carte：Apple Plans / Plan PG1 / **Vierge**（空白画布：米制方格、起点在中心、随轨迹自动缩放，「上」= 初始化时面朝的方向 θ0，用于任意地点的简单测试）、地图样式、恢复锚定起点。
+- Longueur de pas：自动 / 固定、k、真实距离、Calibrer、k = 1。
+- Détection：V1 / V2。
+- Mesures de la session：V1/V2 计数、距离、闭合误差、位置、起点、步频、步长、罗盘与 θ0、加速度计与航向频率、步→显示延迟（REQ-DR-EXT-06）、峰值起延迟、动态加速度、Traitement max。每行注明对应需求编号。
+- Journal：导出 CSV。
+- 底部显示最近一条状态消息（标定结果、导出文件名等）。
+
+代码：`src/ui/`（`theme.ts` 颜色、`kit.tsx` 分组列表/分段控件/玻璃面板、`SettingsSheet.tsx`），主界面仍在 `src/app/index.tsx`。
 
 ## 7. 地图与起点
 

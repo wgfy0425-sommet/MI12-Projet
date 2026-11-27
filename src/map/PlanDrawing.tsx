@@ -10,13 +10,13 @@ type Props = {
   widthM: number;
 };
 
-const FILL = { building: '#e8ecf2', hall: '#fdf3d8', corridor: '#fdf3d8' } as const;
-const STROKE = '#4a5568';
+const FILL = { building: '#E6E8EC', hall: '#FBF1D6', corridor: '#FBF1D6' } as const;
+const STROKE = '#8A93A3';
 
 // Plan vectoriel (bâtiments, hall, étiquettes, barre d'échelle) dessiné dans le même
 // repère que la trajectoire : aucun recalage image nécessaire.
 export function PlanDrawing({ shapes, labels, toPx, pxPerM, widthM }: Props) {
-  const sw = 0.25 * pxPerM; // trait de mur ≈ 25 cm
+  const sw = 0.2 * pxPerM; // trait de mur ≈ 25 cm
   const pts = (ps: P[]) =>
     ps
       .map((p) => {
@@ -57,17 +57,17 @@ export function PlanDrawing({ shapes, labels, toPx, pxPerM, widthM }: Props) {
             y={q.iy + size * 0.35}
             fontSize={size}
             fontWeight={l.size === 'big' ? 'bold' : 'normal'}
-            fill="#2d3748"
+            fill="#5B6475"
             textAnchor="middle"
           >
             {l.text}
           </SvgText>
         );
       })}
-      <Line x1={bar0.ix} y1={bar0.iy} x2={bar1.ix} y2={bar1.iy} stroke="#2d3748" strokeWidth={sw * 1.5} />
-      <Line x1={bar0.ix} y1={bar0.iy - tick} x2={bar0.ix} y2={bar0.iy + tick} stroke="#2d3748" strokeWidth={sw} />
-      <Line x1={bar1.ix} y1={bar1.iy - tick} x2={bar1.ix} y2={bar1.iy + tick} stroke="#2d3748" strokeWidth={sw} />
-      <SvgText x={(bar0.ix + bar1.ix) / 2} y={bar0.iy - tick * 1.4} fontSize={2.2 * pxPerM} fill="#2d3748" textAnchor="middle">
+      <Line x1={bar0.ix} y1={bar0.iy} x2={bar1.ix} y2={bar1.iy} stroke="#5B6475" strokeWidth={sw * 1.5} />
+      <Line x1={bar0.ix} y1={bar0.iy - tick} x2={bar0.ix} y2={bar0.iy + tick} stroke="#5B6475" strokeWidth={sw} />
+      <Line x1={bar1.ix} y1={bar1.iy - tick} x2={bar1.ix} y2={bar1.iy + tick} stroke="#5B6475" strokeWidth={sw} />
+      <SvgText x={(bar0.ix + bar1.ix) / 2} y={bar0.iy - tick * 1.4} fontSize={2.2 * pxPerM} fill="#5B6475" textAnchor="middle">
         10 m
       </SvgText>
     </G>

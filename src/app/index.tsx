@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { SymbolView } from 'expo-symbols';
 import { Accelerometer, Gyroscope } from 'expo-sensors';
 import * as Location from 'expo-location';
 import { CONFIG } from '../pdr/config';
@@ -14,6 +17,10 @@ import { START_GEO, START_GEO_LABEL } from '../map/startConfig';
 import { Pt, planSource } from '../map/mapSources';
 import { SessionLog } from '../log/sessionLog';
 import { exportCsv, loadCalibration, saveCalibration } from '../log/files';
+import { useTheme, Theme } from '../ui/theme';
+import { Glass, Section, Row, ActionRow } from '../ui/kit';
+import { SettingsSheet, LenMode, MapKind } from '../ui/SettingsSheet';
+import { CanvasMap } from '../map/CanvasMap';
 
 // Exigences : docs/Projet_Exigences_Mingrun_Li_et_Yu_Zhao.docx
 type UiState = {
@@ -59,13 +66,10 @@ const EMPTY: UiState = {
   dyn: 0, v1: 0, v2: 0, maxUs: 0, accHz: 0, headHz: 0, freq: 0, Lcur: 0,
   latLast: 0, latMax: 0, latOver: 0, peakLat: 0, logRows: 0,
   gRate: 0, gBias: 0, gAxis: 0, gErr: 0, gReject: 0, fallbacks: 0,
-  trail: [START0], status: 'Prêt : touchez le plan pour placer le départ',
+  trail: [START0], status: 'Prêt · touchez le plan pour choisir le départ',
 };
 
 type Sub = { remove: () => void };
-type LenMode = 'auto' | 'fixe';
-const NEXT_TYPE: Record<MType, MType> = { satellite: 'hybrid', hybrid: 'standard', standard: 'satellite' };
-const TYPE_LABEL: Record<MType, string> = { satellite: 'satellite', hybrid: 'hybride', standard: 'plan' };
 const HEADING_SAMPLES = 20;     // fréquence du cap : fenêtre glissante
 const LATENCY_MAX_MS = 250;     // REQ-DR-EXT-06
 // Fusion gyro abandonnée (tests/2026-11-13-gyro-fusion.md) : le code reste, l'abonnement
@@ -80,13 +84,17 @@ export default function HomeScreen() {
   const [realDist, setRealDist] = useState(20);
   const [calibDone, setCalibDone] = useState(false);
   const [version, setVersion] = useState<1 | 2>(2);
-  const [refDir, setRefDir] = useState<number>(PLAN.refDirectionDeg);
+  const [refDir] = useState<number>(PLAN.refDirectionDeg);
   const [start, setStart] = useState<Pt>(START0);
   const [ui, setUi] = useState<UiState>(EMPTY);
 
-  // Carte : plan intérieur (image) ou carte du monde native (Apple Plans, outil de mise au point)
-  const [kind, setKind] = useState<'plan' | 'map'>('map'); // carte du monde (Apple Plans) par défaut ; plan PG1 en option
-  const [mapType, setMapType] = useState<MType>('satellite');
+  // Carte : Apple Plans (défaut), plan intérieur PG1, ou canevas vierge (essais n'importe où)
+  const [kind, setKind] = useState<MapKind>('map'); // carte du monde (Apple Plans) par défaut ; plan PG1 en option
+  const [mapType, setMapType] = useState<MType>('standard');
+  const [showSettings, setShowSettings] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
+  const th = useTheme();
+  const insets = useSafeAreaInsets();
   const [startGeo, setStartGeo] = useState<Geo | null>(START_GEO);
   const [useFusion, setUseFusion] = useState(false);
   const [gyroSign, setGyroSign] = useState<1 | -1>(1);
@@ -124,7 +132,7 @@ export default function HomeScreen() {
   const versionRef = useRef<1 | 2>(version);
   const refDirRef = useRef<number>(refDir);
   const startRef = useRef<Pt>(START0);
-  const kindRef = useRef<'plan' | 'map'>(kind);
+  const kindRef = useRef<MapKind>(kind);
   const startGeoRef = useRef<Geo | null>(START_GEO);
   const useFusionRef = useRef(false);
   const gyroSignRef = useRef<1 | -1>(1);
@@ -190,8 +198,10 @@ export default function HomeScreen() {
       ...u, steps: 0, x: p.x, y: p.y, x0: p.x, y0: p.y, distance: 0, closure: 0,
       v1: 0, v2: 0, dyn: 0, trail: dr.current.trail.slice(),
       status: kind === 'plan'
-        ? 'Prêt : touchez le plan pour placer le départ'
-        : `Prêt : départ ancré (${START_GEO_LABEL}) — touchez la carte pour le déplacer`,
+        ? 'Prêt · touchez le plan pour choisir le départ'
+        : kind === 'canvas'
+          ? 'Prêt · canevas vierge'
+          : `Prêt · départ : ${START_GEO_LABEL}`,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- uniquement au changement de carte
   }, [kind]);
@@ -214,11 +224,11 @@ export default function HomeScreen() {
     lastTrailSteps.current = 0;
     setUi((u) => ({
       ...u, steps: 0, x: 0, y: 0, x0: 0, y0: 0, distance: 0, closure: 0,
-      trail: dr.current.trail.slice(), status: 'Départ choisi : appuyez sur Démarrer',
+      trail: dr.current.trail.slice(), status: 'Départ choisi',
     }));
   };
 
-  const originNow = (): Pt => (kindRef.current === 'map' ? { x: 0, y: 0 } : startRef.current);
+  const originNow = (): Pt => (kindRef.current === 'plan' ? startRef.current : { x: 0, y: 0 });
 
   // Instantané de l'état calculé, pour l'affichage. Calculé ici (pas dans un updater de
   // setState, qu'un rendu StrictMode peut appeler deux fois) ; trail = null si inchangée.
@@ -258,7 +268,7 @@ export default function HomeScreen() {
       gReject: fused.current.rejected,
       fallbacks: fusionFallbacks.current,
       trail: changed ? d.trail.slice() : null,
-      status: href.current.done ? 'Marche : suivi actif' : 'Initialisation : restez immobile 1 s…',
+      status: href.current.done ? 'Suivi actif' : 'Restez immobile…',
     };
   };
   const publish = () => {
@@ -282,7 +292,7 @@ export default function HomeScreen() {
   // REQ-FCT-09 : démarrage de la session.
   const startTracking = async () => {
     if (kindRef.current === 'map' && !startGeoRef.current) {
-      setUi((u) => ({ ...u, status: 'Touchez d’abord la carte pour choisir le départ' }));
+      setUi((u) => ({ ...u, status: 'Touchez la carte pour choisir le départ' }));
       return;
     }
     try {
@@ -290,7 +300,7 @@ export default function HomeScreen() {
       // (pas de getCurrentPosition / watchPosition) : REQ-DR-EXT-07.
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
-        setUi((u) => ({ ...u, status: 'Autorisation du cap refusée (réglages iOS)' }));
+        setUi((u) => ({ ...u, status: 'Boussole refusée · voir Réglages iOS' }));
         return;
       }
       hf.current = new HeadingFilter();
@@ -347,12 +357,15 @@ export default function HomeScreen() {
             const Lauto = slm.current.next(peakT);
             Lk = lenModeRef.current === 'auto' ? Lauto : Lref.current;
             // Carte du monde : haut = nord -> cap magnétique + déclinaison.
+            // Canevas vierge : haut = direction du regard pendant l'initialisation (θ0).
             // Plan intérieur : soit calé sur le nord magnétique (PLAN.upBearingMagDeg),
             // soit relatif à θ0 (l'utilisateur regardait refDir sur le plan à l'initialisation).
             usedDeg =
               kindRef.current === 'map'
                 ? normDeg(baseDeg + CONFIG.MAG_DECLINATION_DEG)
-                : PLAN.upBearingMagDeg !== null
+                : kindRef.current === 'canvas'
+                  ? normDeg(baseDeg - th0)
+                  : PLAN.upBearingMagDeg !== null
                   ? normDeg(baseDeg - PLAN.upBearingMagDeg)
                   : normDeg(baseDeg - th0 + refDirRef.current);
             dr.current.step(usedDeg, Lk); // REQ-FCT-08
@@ -416,6 +429,7 @@ export default function HomeScreen() {
     stopSensors();
     setRunning(false);
     publish();
+    setUi((u) => ({ ...u, status: `Terminé · ${u.steps} pas, ${u.distance.toFixed(1)} m` }));
   };
 
   // REQ-FCT-13 : réinitialisation avant un nouveau parcours (position, trajectoire, compteurs).
@@ -461,7 +475,7 @@ export default function HomeScreen() {
     try {
       const csv = log.current.toCsv({
         date: new Date().toISOString(),
-        carte: kind === 'plan' ? 'plan intérieur' : 'carte du monde',
+        carte: kind === 'plan' ? 'plan intérieur' : kind === 'canvas' ? 'canevas vierge (haut = θ0)' : 'carte du monde',
         algorithme: `V${version}`,
         longueur: lenMode === 'auto' ? `auto L = k(A + B f), k = ${kRun.current.toFixed(3)}, A = ${CONFIG.STEP_LEN_A_M}, B = ${CONFIG.STEP_LEN_B_M_PER_HZ}` : `fixe ${L.toFixed(2)} m`,
         k_apres_calibration: calibDone ? k.toFixed(3) : '',
@@ -480,166 +494,186 @@ export default function HomeScreen() {
     }
   };
 
-  const fmt = (v: number | null | undefined, d = 2) => (v == null ? '—' : v.toFixed(d));
-  const closurePct = ui.distance > 0 ? (100 * ui.closure) / ui.distance : null;
+
+  const panel = (
+    <SettingsSheet
+      visible={showSettings}
+      onClose={() => setShowSettings(false)}
+      running={running}
+      status={ui.status}
+      kind={kind}
+      setKind={setKind}
+      mapType={mapType}
+      setMapType={setMapType}
+      startLabel={START_GEO_LABEL}
+      onResetStart={() => pickGeo(START_GEO)}
+      planUpDeg={PLAN.upBearingMagDeg}
+      declinationDeg={CONFIG.MAG_DECLINATION_DEG}
+      lenMode={lenMode}
+      setLenMode={setLenMode}
+      k={k}
+      L={L}
+      setL={setL}
+      realDist={realDist}
+      setRealDist={setRealDist}
+      canCalibrate={canCalibrate}
+      onCalibrate={calibrate}
+      onResetK={resetK}
+      version={version}
+      setVersion={setVersion}
+      d={ui}
+      onExport={exportLog}
+      extra={
+        GYRO_ON ? (
+          <Section title="Fusion gyroscope (expérimental)">
+            <ActionRow label={`Cap : ${useFusion ? 'fusion gyro' : 'boussole seule'}`} onPress={() => setUseFusion((v) => !v)} disabled={running} />
+            <ActionRow label={`Gyro : sens ${gyroSign === 1 ? '+' : '−'}`} onPress={() => setGyroSign((v) => (v === 1 ? -1 : 1))} disabled={running} />
+            <Row label="Fusion" value={`${ui.fused == null ? '—' : ui.fused.toFixed(1)}° · recalages ${ui.resyncs}`} />
+            <Row label="Gyro" value={`${ui.gRate.toFixed(1)} °/s · biais ${ui.gBias.toFixed(1)}`} />
+            <Row label="Écart / rejets / replis" value={`${ui.gErr.toFixed(1)}° · ${ui.gReject} · ${ui.fallbacks}`} />
+          </Section>
+        ) : null
+      }
+    />
+  );
+
+  // Pastille d'état : immobile (orange), suivi (vert), sinon message court.
+  const initializing = running && ui.theta0 === null;
+  const pill = running
+    ? initializing
+      ? { color: th.orange, text: 'Restez immobile…' }
+      : { color: th.green, text: 'Suivi actif' }
+    : { color: th.gray, text: ui.status };
+  const topPad = insets.top + 8;
+  const cardH = 196;
 
   return (
-    <ScrollView style={s.scroll} contentContainerStyle={s.root}>
-      <Text style={s.title}>PDR — V{version} · {kind === 'plan' ? 'plan intérieur' : 'carte du monde'}</Text>
-      <Text style={s.status}>{ui.status}</Text>
+    <View style={[s.root, { backgroundColor: kind === 'plan' ? PLAN_BG : th.groupedBg }]}>
+      <StatusBar style={kind === 'plan' || !th.dark ? 'dark' : 'light'} />
 
       {kind === 'plan' ? (
-        <TrajectoryMap source={source} trail={ui.trail} start={start} disabled={running} onPick={pickStart} />
+        <View style={[s.planArea, { paddingTop: topPad + 52, paddingBottom: insets.bottom + cardH + 16 }]}>
+          <TrajectoryMap source={source} trail={ui.trail} start={start} disabled={running} onPick={pickStart} />
+        </View>
+      ) : kind === 'canvas' ? (
+        <CanvasMap trail={ui.trail} insets={{ top: topPad + 52, bottom: insets.bottom + cardH + 16 }} />
       ) : (
-        <NativeMap startGeo={startGeo} trail={ui.trail} mapType={mapType} disabled={running} onPick={pickGeo} />
-      )}
-      {kind === 'map' && (
-        <Text style={s.hint}>Départ ancré : {START_GEO.latitude.toFixed(8)}, {START_GEO.longitude.toFixed(8)} ({START_GEO_LABEL}). Touchez la carte pour déplacer le départ (avant Démarrer).</Text>
+        <NativeMap
+          startGeo={startGeo}
+          trail={ui.trail}
+          mapType={mapType}
+          disabled={running}
+          onPick={pickGeo}
+          focusKey={focusKey}
+          insets={{ top: topPad + 44, bottom: insets.bottom + cardH }}
+        />
       )}
 
-      <View style={s.row}>
-        <Pressable style={[s.btn, running && s.btnStop]} onPress={running ? stopTracking : startTracking}>
-          <Text style={s.btnText}>{running ? 'Arrêter' : 'Démarrer'}</Text>
-        </Pressable>
-        <Pressable style={s.btn} onPress={resetPos}>
-          <Text style={s.btnText}>Remettre à zéro</Text>
+      {/* Barre du haut : état + accès aux réglages */}
+      <View style={[s.top, { top: topPad }]} pointerEvents="box-none">
+        <Glass style={s.pill}>
+          <View style={[s.dot, { backgroundColor: pill.color }]} />
+          <Text style={[s.pillText, { color: th.label }]} numberOfLines={1}>{pill.text}</Text>
+        </Glass>
+        <Pressable onPress={() => setShowSettings(true)} hitSlop={8} accessibilityLabel="Réglages et essais">
+          <Glass style={s.round}>
+            <SymbolView name="slider.horizontal.3" size={19} tintColor={th.label} />
+          </Glass>
         </Pressable>
       </View>
 
-      <View style={s.card}>
-        <Text style={s.big}>{ui.steps} pas</Text>
-        <Text style={s.mono}>Détectés : V1 = {ui.v1}   V2 = {ui.v2}</Text>
-        <Text style={s.mono}>{kind === 'map' ? 'ΔX (est)' : 'X'} = {fmt(ui.x)} m   {kind === 'map' ? 'ΔY (nord)' : 'Y'} = {fmt(ui.y)} m</Text>
-        <Text style={s.mono}>Distance estimée = {fmt(ui.distance)} m   (REQ-DR-EXT-03)</Text>
-        <Text style={s.mono}>Départ = ({fmt(ui.x0)}, {fmt(ui.y0)}) m   Fermeture = {fmt(ui.closure)} m ({fmt(closurePct, 1)} %)   (REQ-DR-EXT-04)</Text>
-        <Text style={s.mono}>Pas : f = {fmt(ui.freq)} Hz   L = {fmt(ui.Lcur, 3)} m{lenMode === 'fixe' ? ` (appliqué : ${L.toFixed(2)} m fixe)` : ''}</Text>
-        <Text style={s.mono}>Boussole = {fmt(ui.heading, 1)}°{GYRO_ON ? `   Fusion = ${fmt(ui.fused, 1)}°` : ''}   θ0 = {fmt(ui.theta0, 1)}°</Text>
-        {GYRO_ON && <Text style={s.mono}>Cap utilisé : {useFusion ? 'fusion gyro' : 'boussole'}   recalages : {ui.resyncs}</Text>}
-        <Text style={s.mono}>Accéléromètre = {fmt(ui.accHz, 1)} Hz (REQ-EXT-01 : 50 Hz)   Cap = {fmt(ui.headHz, 1)} Hz</Text>
-        <Text style={[s.mono, ui.latOver > 0 && s.warn]}>
-          Délai pas → affichage : {fmt(ui.latLast, 0)} ms (max {fmt(ui.latMax, 0)}, &gt; 250 ms : {ui.latOver})   (REQ-DR-EXT-06)
-        </Text>
-        <Text style={s.mono}>Depuis le pic : {fmt(ui.peakLat, 0)} ms (inclut la fenêtre V2)</Text>
-        {GYRO_ON && (
-          <>
-            <Text style={s.mono}>Gyro : {fmt(ui.gRate, 1)} °/s   biais {fmt(ui.gBias, 1)} °/s   axe {fmt(ui.gAxis, 2)}</Text>
-            <Text style={s.mono}>Écart fusion/boussole : {fmt(ui.gErr, 1)}°   rejets {ui.gReject}   replis {ui.fallbacks}</Text>
-          </>
-        )}
-        <Text style={s.mono}>Acc. dyn. = {fmt(ui.dyn, 3)} g   Traitement max = {fmt(ui.maxUs, 0)} µs</Text>
-        <Text style={s.mono}>Journal : {ui.logRows} échantillons</Text>
-      </View>
-
-      {kind === 'plan' && PLAN.upBearingMagDeg !== null ? (
-        <Text style={s.hint}>Plan calé sur la boussole : haut du plan = {PLAN.upBearingMagDeg}° magnétique. Le regard initial est sans effet.</Text>
-      ) : kind === 'plan' ? (
-        <View style={s.row}>
-          <Pressable style={s.btnSmall} disabled={running} onPress={() => setRefDir((v) => normDeg(v - 15))}>
-            <Text style={s.btnText}>−15°</Text>
-          </Pressable>
-          <Text style={s.mono}>Regard initial sur le plan : {refDir}°</Text>
-          <Pressable style={s.btnSmall} disabled={running} onPress={() => setRefDir((v) => normDeg(v + 15))}>
-            <Text style={s.btnText}>+15°</Text>
-          </Pressable>
+      {/* Carte du bas : chiffres clés + commandes */}
+      <Glass style={[s.card, { bottom: insets.bottom + 10 }]}>
+        <View style={s.metrics}>
+          <Metric value={String(ui.steps)} unit="" label="Pas" t={th} />
+          <View style={[s.vsep, { backgroundColor: th.separator }]} />
+          <Metric value={ui.distance.toFixed(1).replace('.', ',')} unit="m" label="Distance" t={th} />
+          <View style={[s.vsep, { backgroundColor: th.separator }]} />
+          <Metric
+            value={ui.heading == null ? '—' : `${Math.round(ui.heading)}°`}
+            unit={ui.heading == null ? '' : cardinal(ui.heading)}
+            label="Cap"
+            t={th}
+          />
         </View>
-      ) : (
-        <Text style={s.hint}>Repère : nord en haut (cap magnétique + {CONFIG.MAG_DECLINATION_DEG}°)</Text>
-      )}
 
-      <Text style={s.section}>Longueur de pas (REQ-FCT-06)</Text>
-      <View style={s.row}>
-        <Pressable style={[s.btn, running && s.btnOff]} disabled={running} onPress={() => setLenMode((m) => (m === 'auto' ? 'fixe' : 'auto'))}>
-          <Text style={s.btnText}>{lenMode === 'auto' ? `Automatique : L = k(A + B·f), k = ${k.toFixed(3)}` : 'Fixe (comparaison)'} (changer)</Text>
-        </Pressable>
-      </View>
-      {lenMode === 'fixe' ? (
-        <View style={s.row}>
-          <Pressable style={[s.btnSmall, running && s.btnOff]} disabled={running} onPress={() => setL((v) => Math.max(0.5, +(v - 0.01).toFixed(2)))}>
-            <Text style={s.btnText}>L −</Text>
+        <View style={s.controls}>
+          <Pressable
+            onPress={resetPos}
+            style={({ pressed }) => [s.side, { backgroundColor: th.fill }, pressed && s.pressed]}
+            accessibilityLabel="Remettre à zéro"
+          >
+            <SymbolView name="arrow.counterclockwise" size={20} tintColor={th.label} />
           </Pressable>
-          <Text style={s.mono}>L = {L.toFixed(2)} m</Text>
-          <Pressable style={[s.btnSmall, running && s.btnOff]} disabled={running} onPress={() => setL((v) => Math.min(1.0, +(v + 0.01).toFixed(2)))}>
-            <Text style={s.btnText}>L +</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <>
-          <View style={s.row}>
-            <Pressable style={[s.btnSmall, running && s.btnOff]} disabled={running} onPress={() => setRealDist((v) => Math.max(1, v - 1))}>
-              <Text style={s.btnText}>−1 m</Text>
-            </Pressable>
-            <Text style={s.mono}>Distance réelle parcourue : {realDist} m</Text>
-            <Pressable style={[s.btnSmall, running && s.btnOff]} disabled={running} onPress={() => setRealDist((v) => Math.min(500, v + 1))}>
-              <Text style={s.btnText}>+1 m</Text>
-            </Pressable>
-          </View>
-          <View style={s.row}>
-            <Pressable style={[s.btn, !canCalibrate && s.btnOff]} disabled={!canCalibrate} onPress={calibrate}>
-              <Text style={s.btnText}>Calibrer k sur ce parcours</Text>
-            </Pressable>
-            <Pressable style={[s.btnSmall, running && s.btnOff]} disabled={running} onPress={resetK}>
-              <Text style={s.btnText}>k = 1</Text>
-            </Pressable>
-          </View>
-          <Text style={s.hint}>Marchez une distance connue (ex. 20 m), Arrêter, réglez la distance réelle puis Calibrer : k ← k × réelle / estimée. k est conservé sur le téléphone.</Text>
-        </>
-      )}
 
-      <Text style={s.section}>Réglages</Text>
-      <View style={s.row}>
-        <Pressable style={[s.btn, running && s.btnOff]} disabled={running} onPress={() => setVersion((v) => (v === 1 ? 2 : 1))}>
-          <Text style={s.btnText}>Algorithme de détection : V{version} (changer)</Text>
-        </Pressable>
-      </View>
-      <View style={s.row}>
-        <Pressable style={[s.btn, running && s.btnOff]} disabled={running} onPress={() => setKind((c) => (c === 'plan' ? 'map' : 'plan'))}>
-          <Text style={s.btnText}>Carte : {kind === 'plan' ? 'plan intérieur' : 'carte du monde'} (changer)</Text>
-        </Pressable>
-      </View>
-      {kind === 'map' && (
-        <View style={s.row}>
-          <Pressable style={s.btn} onPress={() => setMapType((t) => NEXT_TYPE[t])}>
-            <Text style={s.btnText}>Affichage : {TYPE_LABEL[mapType]}</Text>
+          <Pressable
+            onPress={running ? stopTracking : startTracking}
+            style={({ pressed }) => [s.main, { backgroundColor: running ? th.red : th.blue }, pressed && s.pressed]}
+          >
+            <SymbolView name={running ? 'stop.fill' : 'figure.walk'} size={20} tintColor="#fff" />
+            <Text style={s.mainText}>{running ? 'Arrêter' : 'Démarrer'}</Text>
           </Pressable>
-          <Pressable style={[s.btn, running && s.btnOff]} disabled={running} onPress={() => pickGeo(START_GEO)}>
-            <Text style={s.btnText}>Départ = {START_GEO_LABEL}</Text>
-          </Pressable>
+
+          {kind === 'map' ? (
+            <Pressable
+              onPress={() => setFocusKey((n) => n + 1)}
+              style={({ pressed }) => [s.side, { backgroundColor: th.fill }, pressed && s.pressed]}
+              accessibilityLabel="Recentrer"
+            >
+              <SymbolView name="location.fill" size={19} tintColor={th.blue} />
+            </Pressable>
+          ) : (
+            <View style={s.side} />
+          )}
         </View>
-      )}
-      {GYRO_ON && (
-        <View style={s.row}>
-          <Pressable style={s.btn} disabled={running} onPress={() => setUseFusion((v) => !v)}>
-            <Text style={s.btnText}>Cap : {useFusion ? 'fusion gyro' : 'boussole seule'}</Text>
-          </Pressable>
-          <Pressable style={s.btn} disabled={running} onPress={() => setGyroSign((v) => (v === 1 ? -1 : 1))}>
-            <Text style={s.btnText}>Gyro : sens {gyroSign === 1 ? '+' : '−'}</Text>
-          </Pressable>
-        </View>
-      )}
-      <View style={s.row}>
-        <Pressable style={[s.btn, (running || ui.logRows === 0) && s.btnOff]} disabled={running || ui.logRows === 0} onPress={exportLog}>
-          <Text style={s.btnText}>Exporter le journal CSV</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+      </Glass>
+
+      {panel}
+    </View>
+  );
+}
+
+const PLAN_BG = '#F7F7F5';
+
+// Point cardinal (français) d'un cap en degrés.
+function cardinal(deg: number) {
+  const names = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  return names[Math.round(normDeg(deg) / 45) % 8];
+}
+
+function Metric({ value, unit, label, t }: { value: string; unit: string; label: string; t: Theme }) {
+  return (
+    <View style={s.metric}>
+      <Text style={[s.metricValue, { color: t.label }]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+        {unit ? <Text style={[s.metricUnit, { color: t.secondary }]}> {unit}</Text> : null}
+      </Text>
+      <Text style={[s.metricLabel, { color: t.secondary }]}>{label}</Text>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#fff' },
-  root: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 60 },
-  title: { fontSize: 20, fontWeight: '600' },
-  status: { marginTop: 6, marginBottom: 12, color: '#555' },
-  section: { marginTop: 20, fontSize: 15, fontWeight: '600', color: '#333' },
-  hint: { marginTop: 6, color: '#666', fontSize: 12 },
-  card: { marginTop: 14, padding: 14, borderRadius: 12, backgroundColor: '#f2f2f7', gap: 4 },
-  big: { fontSize: 32, fontWeight: '600' },
-  mono: { fontSize: 13, fontVariant: ['tabular-nums'], flexShrink: 1 },
-  warn: { color: '#c33' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 10 },
-  btn: { flex: 1, padding: 14, borderRadius: 10, backgroundColor: '#0a7', alignItems: 'center' },
-  btnStop: { backgroundColor: '#c33' },
-  btnOff: { opacity: 0.4 },
-  btnSmall: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#555' },
-  btnText: { color: '#fff', fontWeight: '600', textAlign: 'center' },
+  root: { flex: 1 },
+  planArea: { flex: 1, paddingHorizontal: 16 },
+  top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pill: {
+    flex: 1, height: 44, borderRadius: 22, paddingHorizontal: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  pillText: { flex: 1, fontSize: 15, fontWeight: '600' },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  card: { position: 'absolute', left: 12, right: 12, borderRadius: 30, paddingTop: 18, paddingBottom: 14, paddingHorizontal: 14 },
+  metrics: { flexDirection: 'row', alignItems: 'center' },
+  metric: { flex: 1, alignItems: 'center' },
+  metricValue: { fontSize: 32, fontWeight: '600', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+  metricUnit: { fontSize: 17, fontWeight: '500', letterSpacing: 0 },
+  metricLabel: { marginTop: 2, fontSize: 12, fontWeight: '500', letterSpacing: 0.4, textTransform: 'uppercase' },
+  vsep: { width: StyleSheet.hairlineWidth, height: 36 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
+  side: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  main: { flex: 1, height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  mainText: { color: '#fff', fontSize: 17, fontWeight: '600' },
+  pressed: { opacity: 0.7, transform: [{ scale: 0.97 }] },
 });

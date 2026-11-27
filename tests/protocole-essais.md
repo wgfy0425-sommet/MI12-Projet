@@ -7,7 +7,12 @@ CSV 放 `tests/data/`（见 §0）。
 ## 0. 通用准备
 
 1. `npx expo start -c`，iPhone 用 Expo Go 扫码。首次会弹「定位」权限（罗盘需要），选允许。
-2. 应用现在只有一个页面（模板的 Explore 标签已删除）。默认是**平面图模式、V2、步长自动**。
+2. **界面已于 2026-11-27 重新设计**：主界面只有地图、步数/距离/航向和「开始/停止」「清零」按钮；
+   下文提到的所有测试读数（`Détectés`、`Accéléromètre`、`Délai pas → affichage`、`Traitement max`、`Fermeture`…）、
+   模式切换（地图/平面图、V1/V2、Automatique/Fixe）、`Calibrer` 和 `Exporter le journal CSV`
+   都在右上角按钮打开的 **「Réglages et essais」** 页里（运行中也能打开查看实时读数，但设置项会锁定）。
+   状态行改为顶部的状态胶囊：橙色「Restez immobile…」= 初始化，绿色「Suivi actif」= 跟踪中。
+   默认是 **Apple 地图、V2、步长自动**。
 3. **记录方式分两类**：
    - **只看屏幕**（§1、§2、§3）：读数填进 §10 的表，§3 截一张图即可，不导出 CSV。
    - **导出 CSV**（只限行走测试 §4–§7）：`Arrêter` → `Exporter le journal CSV` → 用 AirDrop/「存储到文件」传到电脑，
