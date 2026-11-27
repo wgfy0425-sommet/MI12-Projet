@@ -53,11 +53,12 @@ export const PG1 = {
     { at: toM([320, 600]), text: 'I', size: 'big' },
     { at: toM([330, 845]), text: 'J', size: 'big' },
     { at: toM([375, 1035]), text: 'K', size: 'big' },
-    { at: toM([255, 1200]), text: 'L', size: 'big' },
+    { at: toM([290, 1135]), text: 'L', size: 'big' },
     { at: toM([575, 1135]), text: 'Accueil', size: 'small' },
   ] as PlanLabel[],
-  // Point de départ des essais : hall d'accueil (même point physique que START_GEO).
-  start: toM([575, 1170]),
+  // Point de départ des essais : coin bas-droit du hall d'accueil (sommet [632, 1222] du hall),
+  // décalé de 0,5 m vers l'intérieur. Même point physique que START_GEO (carte du monde).
+  start: ((c: P): P => ({ x: c.x - 0.5, y: c.y + 0.5 }))(toM([632, 1222])),
   // Repère d'échelle (façade sud de J) : sert aux tests et au rapport.
   scaleRef: [toM([374, 925]), toM([614, 925])] as [P, P],
 };

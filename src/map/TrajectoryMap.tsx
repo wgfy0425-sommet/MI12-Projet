@@ -58,7 +58,7 @@ export function TrajectoryMap({ source, trail, start, disabled, onPick, onImageL
           onLoad={onImageLoad}
           onError={onImageError}
         />
-      ) : (
+      ) : source.drawing ? null : (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#ddd' }]} />
       )}
       {w > 0 && (

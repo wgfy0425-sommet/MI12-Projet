@@ -12,12 +12,12 @@
 <text x="70.0" y="106.0" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">I</text>
 <text x="81.3" y="382.8" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">J</text>
 <text x="132.1" y="597.3" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">K</text>
-<text x="-3.4" y="783.5" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">L</text>
+<text x="36.1" y="710.1" font-size="45" font-weight="bold" fill="#2d3748" text-anchor="middle">L</text>
 <text x="357.9" y="702.8" font-size="24"  fill="#2d3748" text-anchor="middle">Accueil</text>
 <line x1="131.0" y1="457.3" x2="402.0" y2="457.3" stroke="#d33" stroke-width="3" stroke-dasharray="8 6"/>
 <text x="266.5" y="483.3" font-size="20" fill="#d33" text-anchor="middle">référence d'échelle 27.1 m</text>
-<circle cx="357.9" cy="734.0" r="9" fill="#0a7" stroke="#fff" stroke-width="3"/>
-<text x="371.9" y="764.0" font-size="20" fill="#0a7">départ</text>
+<circle cx="417.3" cy="787.7" r="9" fill="#0a7" stroke="#fff" stroke-width="3"/>
+<text x="431.3" y="817.7" font-size="20" fill="#0a7">départ</text>
 <line x1="505.88333333333344" y1="914.4666666666667" x2="605.8833333333334" y2="914.4666666666667" stroke="#2d3748" stroke-width="4"/>
 <text x="555.8833333333334" y="901.4666666666667" font-size="22" fill="#2d3748" text-anchor="middle">10 m</text>
 <text x="20" y="924.4666666666667" font-size="16" fill="#718096">PG1 (UTC) — tracé schématique d'après le plan d'évacuation</text>
