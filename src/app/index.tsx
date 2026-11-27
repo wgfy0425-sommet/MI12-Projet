@@ -115,6 +115,8 @@ export default function HomeScreen() {
   // REQ-DR-EXT-06 : instant de confirmation du dernier pas, puis statistiques de délai
   const pendingLat = useRef<{ steps: number; tConfirm: number; peakAge: number } | null>(null);
   const lat = useRef({ last: 0, max: 0, over: 0, peak: 0 });
+  // k effectivement utilisé pendant la session (k peut être recalibré après l'arrêt)
+  const kRun = useRef(1);
 
   // Copies des réglages lisibles depuis les callbacks capteurs (synchronisées après rendu).
   const Lref = useRef<number>(L);
@@ -304,6 +306,7 @@ export default function HomeScreen() {
       dr.current.reset(o.x, o.y);
       lastTrailSteps.current = 0;
       setCalibDone(false);
+      kRun.current = slm.current.k;
 
       href.current.start(Date.now());
 
@@ -327,7 +330,7 @@ export default function HomeScreen() {
         const th0 = href.current.theta0;
 
         let applied = false;
-        let usedDeg: number | null = hf.current.deg;
+        let usedDeg: number | null = null;
         let Lk = 0;
         if (stepNow && href.current.done && th0 !== null) {
           // Cap à l'instant du pic (le pas V2 est confirmé jusqu'à 320 ms plus tard).
@@ -359,7 +362,7 @@ export default function HomeScreen() {
 
         log.current.add({
           t: ts, ax: x, ay: y, az: z, dyn: r.smooth, v1: r.v1, v2: r.v2, step: applied,
-          heading: usedDeg, L: Lk, freq: slm.current.freq, x: dr.current.x, y: dr.current.y,
+          compass: hf.current.deg, stepHeading: usedDeg, L: Lk, freq: slm.current.freq, x: dr.current.x, y: dr.current.y,
         });
         // REQ-DR-EXT-06 : affichage mis à jour tout de suite, sans attendre le rafraîchissement 10 Hz.
         if (applied) publish();
@@ -457,7 +460,8 @@ export default function HomeScreen() {
         date: new Date().toISOString(),
         carte: kind === 'plan' ? 'plan intérieur' : 'carte du monde',
         algorithme: `V${version}`,
-        longueur: lenMode === 'auto' ? `auto L = k(A + B f), k = ${k.toFixed(3)}, A = ${CONFIG.STEP_LEN_A_M}, B = ${CONFIG.STEP_LEN_B_M_PER_HZ}` : `fixe ${L.toFixed(2)} m`,
+        longueur: lenMode === 'auto' ? `auto L = k(A + B f), k = ${kRun.current.toFixed(3)}, A = ${CONFIG.STEP_LEN_A_M}, B = ${CONFIG.STEP_LEN_B_M_PER_HZ}` : `fixe ${L.toFixed(2)} m`,
+        k_apres_calibration: calibDone ? k.toFixed(3) : '',
         theta0_deg: ui.theta0 == null ? '' : ui.theta0.toFixed(1),
         regard_initial_plan_deg: refDir,
         depart_m: `${ui.x0.toFixed(2)} ; ${ui.y0.toFixed(2)}`,

@@ -10,13 +10,14 @@ export type LogRow = {
   v1: boolean;
   v2: boolean;
   step: boolean;    // la position a été mise à jour sur cet échantillon
-  heading: number | null; // cap utilisé pour le pas (ou cap courant), degrés
+  compass: number | null;     // cap boussole lissé courant (°, nord magnétique)
+  stepHeading: number | null; // cap appliqué au pas, dans le repère de la carte (°), si pas
   L: number;        // longueur du pas appliqué (0 si aucun)
   freq: number;     // fréquence de pas estimée (Hz)
   x: number; y: number; // position (m)
 };
 
-const HEADER = 't_ms,ax_g,ay_g,az_g,dyn_g,v1,v2,pas,cap_deg,L_m,f_hz,x_m,y_m';
+const HEADER = 't_ms,ax_g,ay_g,az_g,dyn_g,v1,v2,pas,cap_boussole_deg,cap_pas_deg,L_m,f_hz,x_m,y_m';
 
 export class SessionLog {
   private rows: string[] = [];
@@ -40,7 +41,8 @@ export class SessionLog {
       [
         r.t.toFixed(1), r.ax.toFixed(4), r.ay.toFixed(4), r.az.toFixed(4), r.dyn.toFixed(4),
         r.v1 ? 1 : 0, r.v2 ? 1 : 0, r.step ? 1 : 0,
-        r.heading == null ? '' : r.heading.toFixed(1),
+        r.compass == null ? '' : r.compass.toFixed(1),
+        r.step && r.stepHeading != null ? r.stepHeading.toFixed(1) : '',
         r.step ? r.L.toFixed(3) : '', r.freq.toFixed(2), r.x.toFixed(3), r.y.toFixed(3),
       ].join(','),
     );
