@@ -278,7 +278,7 @@ describe('Cap (REQ-FCT-02/07)', () => {
 
 describe('Plan PG1 (REQ-FCT-05/11/12)', async () => {
   const { PG1, inPoly, SCALE_REF_M } = await import('../../src/map/pg1Plan.ts');
-  test("le repère d'échelle mesure bien 27,1 m", () => {
+  test("le repère d'échelle mesure bien SCALE_REF_M (35,5 m)", () => {
     const [a, b] = PG1.scaleRef;
     assert.ok(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - SCALE_REF_M) < 1e-9);
   });
@@ -292,11 +292,12 @@ describe('Plan PG1 (REQ-FCT-05/11/12)', async () => {
     const hall = PG1.shapes.find((s) => s.kind === 'poly' && s.role === 'hall');
     assert.ok(hall && hall.kind === 'poly' && inPoly(PG1.start, hall.pts));
   });
-  test('ordre de grandeur : aile J ≈ 42 m de long', () => {
+  // Cadastre (OSM, bâtiment Joliot) : emprise 57,2 m × 17,6 m.
+  test('ordre de grandeur : aile J ≈ 57 m de long (cadastre)', () => {
     const J = PG1.shapes[3];
     assert.ok(J.kind === 'poly');
     const xs = J.pts.map((p) => p.x);
     const len = Math.max(...xs) - Math.min(...xs);
-    assert.ok(len > 38 && len < 46, `J = ${len.toFixed(1)} m`);
+    assert.ok(len > 52 && len < 60, `J = ${len.toFixed(1)} m`);
   });
 });

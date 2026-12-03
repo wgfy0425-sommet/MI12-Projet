@@ -6,8 +6,14 @@
 // y vers le haut, comme le reste de l'application).
 //
 // Échelle : façade sud de l'aile J, entre les deux repères rouges de la photo (x = 374 et 614 px,
-// soit 240 px), mesurée à 27,1 m en marchant avec l'application (§6 : erreur < 0,5 m sur 20 m).
-// À remplacer par une mesure au mètre ruban si elle est disponible : seul SCALE_REF_M change.
+// soit 240 px) = 35,5 m.
+//  - 1re version (2026-11-27) : 27,1 m, mesuré en marchant avec l'application. Trop petit : le
+//    trajet réel sortait du bâtiment sur le plan.
+//  - Correction (2026-12-03) : le plan a été superposé aux emprises cadastrales des bâtiments
+//    Icare (I), Joliot (J), Kant (K), Lapicque (L) (OpenStreetMap, source cadastre DGI). Le meilleur
+//    recouvrement est obtenu pour une échelle × 1,31 ± 0,02 (IoU 0,30 -> 0,76), soit 27,1 × 1,31 = 35,5 m.
+//    Les formes du plan d'évacuation sont donc justes ; seule l'échelle était fausse.
+// Seul SCALE_REF_M change si une mesure au mètre ruban devient disponible.
 
 export type P = { x: number; y: number };
 export type PlanShape =
@@ -16,7 +22,7 @@ export type PlanShape =
 export type PlanLabel = { at: P; text: string; size: 'big' | 'small' };
 
 const SCALE_REF_PX = 614 - 374;
-export const SCALE_REF_M = 27.1;
+export const SCALE_REF_M = 35.5;
 const M_PER_PX = SCALE_REF_M / SCALE_REF_PX;
 
 // Cadre retenu sur la photo (px) : tout le bâtiment avec une petite marge.
