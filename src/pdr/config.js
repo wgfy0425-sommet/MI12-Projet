@@ -72,4 +72,8 @@ export const CONFIG = {
   // --- Bornes mémoire (boucles et tampons bornés) ---
   TRAIL_MAX_POINTS: 2000,      // points de trajectoire conservés pour l'affichage
   LOG_MAX_ROWS: 60000,         // journal CSV : 20 min à 50 Hz, au-delà on arrête d'enregistrer
+  // Colonnes de diagnostic pour la future correction du cap (gyro iOS + détection des
+  // perturbations magnétiques, tests/2026-12-04-*) : DeviceMotion et magnétomètre sont lus
+  // et journalisés seulement ; ils ne modifient ni la position ni le cap.
+  LOG_EXTRA_SENSORS: true,
 };

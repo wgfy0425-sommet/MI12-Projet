@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
-import { Accelerometer, Gyroscope } from 'expo-sensors';
+import { Accelerometer, Gyroscope, DeviceMotion, Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import { CONFIG } from '../pdr/config';
 import { StepDetector, RateMeter } from '../pdr/stepDetector';
@@ -15,7 +15,7 @@ import { TrajectoryMap } from '../map/TrajectoryMap';
 import { NativeMap, Geo, MType } from '../map/NativeMap';
 import { START_GEO, START_GEO_LABEL } from '../map/startConfig';
 import { Pt, planSource } from '../map/mapSources';
-import { SessionLog } from '../log/sessionLog';
+import { SessionLog, ExtraSensors } from '../log/sessionLog';
 import { exportCsv, loadCalibration, saveCalibration } from '../log/files';
 import { useTheme, Theme } from '../ui/theme';
 import { Glass, Section, Row, ActionRow } from '../ui/kit';
@@ -75,6 +75,8 @@ const LATENCY_MAX_MS = 250;     // REQ-DR-EXT-06
 // Fusion gyro abandonnée (tests/2026-11-13-gyro-fusion.md) : le code reste, l'abonnement
 // au gyroscope et les commandes ne sont actifs que si CONFIG.ENABLE_GYRO_FUSION = true.
 const GYRO_ON = CONFIG.ENABLE_GYRO_FUSION;
+const EXTRA_ON = CONFIG.LOG_EXTRA_SENSORS;
+const emptyExtra = (): ExtraSensors => ({ gyro: null, grav: null, yawRate: null, mag: null, headRaw: null, headAcc: null });
 
 export default function HomeScreen() {
   const [running, setRunning] = useState(false);
@@ -110,6 +112,10 @@ export default function HomeScreen() {
   const fused = useRef(new FusedHeading());
   const gyroCalDone = useRef(false);
   const gyroSub = useRef<Sub | null>(null);
+  // Capteurs de diagnostic (journal seulement, CONFIG.LOG_EXTRA_SENSORS).
+  const extra = useRef<ExtraSensors>(emptyExtra());
+  const motionSub = useRef<Sub | null>(null);
+  const magSub = useRef<Sub | null>(null);
   const dr = useRef(new DeadReckoning(START0.x, START0.y));
   const lastTrailSteps = useRef(0);
   const maxProcMs = useRef(0);
@@ -152,6 +158,10 @@ export default function HomeScreen() {
     accSub.current?.remove();
     gyroSub.current?.remove();
     headSub.current?.remove();
+    motionSub.current?.remove();
+    magSub.current?.remove();
+    motionSub.current = null;
+    magSub.current = null;
     gyroSub.current = null;
     accSub.current = null;
     headSub.current = null;
@@ -312,6 +322,7 @@ export default function HomeScreen() {
       fused.current.sign = gyroSignRef.current;
       gyroCalDone.current = false;
       resetMeasures();
+      extra.current = emptyExtra();
       const o = originNow();
       dr.current.reset(o.x, o.y);
       lastTrailSteps.current = 0;
@@ -379,6 +390,7 @@ export default function HomeScreen() {
         log.current.add({
           t: ts, ax: x, ay: y, az: z, dyn: r.smooth, v1: r.v1, v2: r.v2, step: applied,
           compass: hf.current.deg, stepHeading: usedDeg, L: Lk, freq: slm.current.freq, x: dr.current.x, y: dr.current.y,
+          extra: EXTRA_ON ? extra.current : null,
         });
         // REQ-DR-EXT-06 : affichage mis à jour tout de suite, sans attendre le rafraîchissement 10 Hz.
         if (applied) publish();
@@ -397,11 +409,44 @@ export default function HomeScreen() {
         });
       }
 
+      // Diagnostic seulement : gyroscope (biais retiré par iOS), gravité filtrée et champ
+      // magnétique, pour la future correction du cap. Rien ici ne touche la position.
+      if (EXTRA_ON && (await DeviceMotion.isAvailableAsync())) {
+        DeviceMotion.setUpdateInterval(CONFIG.SAMPLE_PERIOD_MS);
+        motionSub.current = DeviceMotion.addListener((m) => {
+          const e = extra.current;
+          const rr = m.rotationRate;
+          // expo : alpha = rotation autour de z, beta = y, gamma = x (°/s)
+          e.gyro = rr ? { x: rr.gamma, y: rr.beta, z: rr.alpha } : null;
+          const a = m.acceleration;
+          const ag = m.accelerationIncludingGravity;
+          if (a && ag) {
+            const G = 9.80665;
+            const g = { x: (ag.x - a.x) / G, y: (ag.y - a.y) / G, z: (ag.z - a.z) / G };
+            e.grav = g;
+            const n = Math.hypot(g.x, g.y, g.z);
+            // ĝ pointe vers le bas : une rotation positive autour de ĝ fait tourner le
+            // téléphone dans le sens horaire vu de dessus, donc le cap augmente.
+            e.yawRate = e.gyro && n > 0.5 ? (e.gyro.x * g.x + e.gyro.y * g.y + e.gyro.z * g.z) / n : null;
+          }
+        });
+      }
+      if (EXTRA_ON && (await Magnetometer.isAvailableAsync())) {
+        Magnetometer.setUpdateInterval(CONFIG.SAMPLE_PERIOD_MS);
+        magSub.current = Magnetometer.addListener(({ x, y, z }) => {
+          extra.current.mag = { x, y, z };
+        });
+      }
+
       // REQ-FCT-02 : cap magnétique (iOS le compense déjà en inclinaison).
       headSub.current = await Location.watchHeadingAsync((h) => {
         const deg = h.magHeading;
         if (deg == null || deg < 0) return;
         const t = Date.now();
+        if (EXTRA_ON) {
+          extra.current.headRaw = deg;
+          extra.current.headAcc = h.accuracy ?? null;
+        }
         if (GYRO_ON) fused.current.pushCompass(deg, t);
         hf.current.push(deg);
         const smoothed = hf.current.deg;
