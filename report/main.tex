@@ -1,0 +1,1182 @@
+% ============================================================================
+% Rapport du mini-projet MI12 — Localisation par Dead Reckoning
+% Mingrun LI et Yu ZHAO — UTC, automne 2026
+%
+% Compilation : XeLaTeX, LuaLaTeX ou pdfLaTeX (Overleaf : Menu > Compiler).
+% ============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.3cm,headheight=14pt]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------------------
+\definecolor{utcgris}{HTML}{706F6F}
+\definecolor{utcjaune}{HTML}{FFD500}
+\definecolor{fondtab}{HTML}{F4F4F4}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+
+\newcommand{\req}[1]{\textsf{\small #1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\ok}{\textbf{conforme}}
+
+% Encadré pour les études du prototype exploratoire
+\usepackage[breakable]{tcolorbox}
+\newtcolorbox{etude}[1]{breakable,colback=fondtab,colframe=utcgris,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,coltitle=black,colbacktitle=utcjaune!40,
+  title={Étude complémentaire (prototype exploratoire) --- #1},before upper=\small}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small MI12 --- Localisation par Dead Reckoning}
+\fancyhead[R]{\small M. Li, Y. Zhao}
+\fancyfoot[C]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\hypersetup{pdftitle={MI12 - Localisation par Dead Reckoning},pdfauthor={Mingrun LI, Yu ZHAO}}
+
+% ===========================================================================
+\begin{document}
+
+% ------------------------------- Couverture --------------------------------
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[utcjaune] ([xshift=0cm]current page.south west) rectangle ([xshift=1.2cm]current page.north west);
+\end{tikzpicture}
+\centering
+\vspace*{0.5cm}
+\includegraphics[width=0.55\textwidth]{figures/logo-utc.png}\par
+\vspace{2.2cm}
+{\large\color{utcgris} UV MI12 --- Mini-projet n\textsuperscript{o}\,1\par}
+\vspace{0.8cm}
+{\rule{0.75\textwidth}{0.6pt}\par\vspace{0.5cm}}
+{\Huge\bfseries Localisation en intérieur\\[0.25cm] par Dead Reckoning\par}
+\vspace{0.4cm}
+{\Large Application iOS de navigation piétonne à l'estime\par}
+\vspace{0.5cm}
+{\rule{0.75\textwidth}{0.6pt}\par}
+\vspace{2.0cm}
+{\Large Mingrun \textsc{Li} \quad et \quad Yu \textsc{Zhao}\par}
+\vfill
+{\large Université de Technologie de Compiègne\par}
+{\large Semestre d'automne 2026 --- décembre 2026\par}
+\vspace{0.6cm}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% ===========================================================================
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Ce mini-projet porte sur la localisation d'un piéton à l'intérieur d'un bâtiment par
+\emph{Dead Reckoning}, ou navigation à l'estime (\emph{Pedestrian Dead Reckoning}, PDR).
+Le principe est simple : on détecte chaque pas avec l'accéléromètre du smartphone, on estime
+sa longueur et sa direction, puis on ajoute ce déplacement à la position précédente :
+\begin{equation}
+  X_k = X_{k-1} + L_k \sin\theta_k, \qquad Y_k = Y_{k-1} + L_k \cos\theta_k ,
+  \label{eq:dr}
+\end{equation}
+où $L_k$ est la longueur du $k$-ième pas et $\theta_k$ le cap du déplacement, compté en degrés
+depuis le nord dans le sens horaire ($X$ vers l'est, $Y$ vers le nord).
+
+Le système n'utilise aucune position GPS, ni pour l'initialisation ni pendant le suivi. Le
+point de départ est choisi par l'utilisateur sur un plan. Le terrain d'essai est le bâtiment
+Pierre Guillaumat 1 (PG1) de l'UTC.
+
+\paragraph{Plateforme.} Le sujet propose un smartphone Android. Avec l'accord de l'enseignant,
+le prototype a été développé pour iOS : une application React Native (Expo SDK~58), exécutée
+sur iPhone dans l'application Expo Go. Le livrable est donc le code source, et non un fichier
+\code{.apk}.
+
+\paragraph{Organisation du binôme.} Nous avons choisi de développer \textbf{deux prototypes en
+parallèle}, sur la même base d'exigences :
+\begin{itemize}
+  \item le \textbf{prototype principal}, qui est devenu l'application finale ;
+  \item un \textbf{prototype exploratoire}, qui a servi à comparer plusieurs modèles de
+        longueur de pas et de cap sur des données communes.
+\end{itemize}
+Les deux prototypes ont ensuite été comparés sur une même acquisition (section~\ref{sec:choix}),
+et le meilleur a été retenu. Ce rapport suit le développement du prototype principal ; les
+études du prototype exploratoire sont présentées dans des encadrés, là où elles éclairent un
+choix de conception.
+
+\paragraph{Démarche.} Le rapport suit la démarche de conception du cours : exigences
+(section~\ref{sec:exigences}), modélisation UML et AADL (section~\ref{sec:modelisation}),
+analyse temporelle (section~\ref{sec:temps}), développement incrémental
+(section~\ref{sec:dev}), procédure de test et validation (section~\ref{sec:tests}), et enfin
+écarts entre les modèles et la réalisation (section~\ref{sec:ecarts}).
+
+% ===========================================================================
+\section{Exigences}
+\label{sec:exigences}
+
+Les exigences ont été saisies dans ReqView, puis précisées au cours du projet (valeurs
+numériques, conditions d'essai). Le tableau~\ref{tab:exigences} donne la version finale,
+qui sert de référence pour la conception et pour la validation. Les exigences
+\req{REQ-FCT} décrivent les fonctions ; les exigences \req{REQ-EXT} et \req{REQ-DR-EXT}
+fixent les performances, l'environnement et les contraintes techniques.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{12.6cm}@{}}
+\caption{Exigences finales du système.}\label{tab:exigences}\\
+\toprule
+\textbf{Identifiant} & \textbf{Exigence} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Identifiant} & \textbf{Exigence} \\
+\midrule
+\endhead
+\multicolumn{2}{@{}l}{\textit{Acquisition des données}}\\
+\req{REQ-FCT-01} & Le système acquiert les mesures tridimensionnelles de l'accélération fournies par les capteurs du smartphone. \\
+\req{REQ-FCT-02} & Le système obtient le cap magnétique du smartphone, nécessaire à l'estimation de la direction du déplacement. \\
+\multicolumn{2}{@{}l}{\textit{Détection et comptage des pas}}\\
+\req{REQ-FCT-03} & Le système détecte les pas du piéton à partir des mesures d'accélération. \\
+\req{REQ-FCT-04} & Le système comptabilise les pas détectés depuis le début de la session. \\
+\multicolumn{2}{@{}l}{\textit{Initialisation et estimation de la position}}\\
+\req{REQ-FCT-05} & L'utilisateur définit sa position initiale en sélectionnant un point sur un plan intérieur du bâtiment. \\
+\req{REQ-FCT-06} & Le système estime la longueur de chaque pas à partir des caractéristiques de la marche et des paramètres de calibration. \\
+\req{REQ-FCT-07} & Le système estime la direction du déplacement à partir du cap du smartphone, dans les conditions de \req{REQ-DR-EXT-08}. \\
+\req{REQ-FCT-08} & Le système met à jour la position estimée à chaque pas détecté, à partir de la longueur du pas et de la direction. \\
+\multicolumn{2}{@{}l}{\textit{Interface homme-machine}}\\
+\req{REQ-FCT-09} & L'utilisateur démarre et arrête une session de localisation depuis l'interface. \\
+\req{REQ-FCT-10} & Le système affiche le nombre de pas comptabilisés pendant la session. \\
+\req{REQ-FCT-11} & Le système affiche la position estimée du piéton sur le plan intérieur. \\
+\req{REQ-FCT-12} & Le système actualise la trajectoire estimée sur le plan pendant la session. \\
+\req{REQ-FCT-13} & L'utilisateur réinitialise le suivi avant un nouveau parcours ; le système efface la position et la trajectoire précédentes. \\
+\multicolumn{2}{@{}l}{\textit{Performance}}\\
+\req{REQ-EXT-01} & La fréquence d'acquisition visée pour l'accélération est de 50~Hz. \\
+\req{REQ-EXT-02} & Sur un essai de 100 pas en marche normale, l'écart absolu entre pas détectés et pas réels est $\le 2$ pas. \\
+\req{REQ-DR-EXT-03} & Sur un parcours rectiligne de référence de 20~m, l'erreur absolue sur la distance estimée est $\le 2$~m. \\
+\req{REQ-DR-EXT-04} & Sur un parcours fermé de référence de 40~m, l'erreur de fermeture de la trajectoire est $\le 5$~m. \\
+\req{REQ-DR-EXT-06} & Le délai entre la détection d'un pas par l'algorithme et l'actualisation de la position affichée est $\le 250$~ms. \\
+\multicolumn{2}{@{}l}{\textit{Environnement et conditions d'utilisation}}\\
+\req{REQ-DR-EXT-07} & Le système fonctionne en intérieur sans position GPS, ni à l'initialisation ni pendant le suivi. \\
+\req{REQ-DR-EXT-08} & Les exigences de précision s'appliquent quand le smartphone est tenu dans une orientation stable par rapport au corps, son axe de référence aligné avec la marche. \\
+\multicolumn{2}{@{}l}{\textit{Contraintes techniques}}\\
+\req{REQ-DR-EXT-09} & Le système fonctionne sur un smartphone iOS équipé des capteurs d'accélération et de cap. \\
+\req{REQ-DR-EXT-10} & La détection des pas et l'estimation de la distance, de la direction et de la trajectoire sont faites localement sur le smartphone. \\
+\multicolumn{2}{@{}l}{\textit{Fiabilité}}\\
+\req{REQ-DR-EXT-11} & Sur un essai de 30~s avec le smartphone immobile, le système ne détecte aucun pas. \\
+\bottomrule
+\end{longtable}
+}
+
+La traçabilité entre exigences, modules du code et essais est donnée en
+annexe~\ref{ann:tracabilite}.
+
+% ===========================================================================
+\section{Architecture et modélisation}
+\label{sec:modelisation}
+
+\subsection{Architecture logicielle}
+
+L'application est organisée en couches, pour que le calcul PDR reste indépendant de
+l'interface et des capteurs :
+\begin{itemize}
+  \item \code{src/pdr/} : le calcul (détection des pas, longueur du pas, filtrage du cap,
+        position). Ce sont des fonctions et des classes pures, sans React ni capteur. On peut
+        donc les exécuter sous Node.js pour les tests unitaires et la mesure des temps
+        d'exécution.
+  \item \code{src/app/index.tsx} : l'orchestration. Abonnement aux capteurs, appel des fonctions
+        de calcul, mise à jour de l'écran.
+  \item \code{src/map/} : l'affichage de la trajectoire (Apple Plans, plan PG1, canevas vierge).
+  \item \code{src/log/} : le journal CSV de la session et son export.
+\end{itemize}
+
+La figure~\ref{fig:flux} montre le flux de données. Chaque échantillon de l'accéléromètre
+(toutes les 20~ms) traverse la chaîne de détection. Le cap arrive de façon indépendante, à
+chaque fois que la boussole d'iOS change d'au moins 1° (environ 4 à 11~Hz pendant les essais).
+Quand un pas est confirmé, on calcule sa longueur et on lit le cap \emph{à l'instant du pic},
+puis on met à jour la position et l'écran.
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.9cm and 0.6cm,
+  bloc/.style={draw,rounded corners=2pt,fill=fondtab,align=center,font=\footnotesize,minimum height=1.6cm,text width=2.5cm},
+  capteur/.style={draw,fill=utcjaune!35,align=center,font=\footnotesize,minimum height=1.6cm,text width=2.5cm},
+  fl/.style={-{Stealth[length=2.2mm]},thick},
+  lab/.style={font=\scriptsize,midway}]
+  \node[capteur] (acc) {Accéléromètre\\50~Hz, en $g$};
+  \node[bloc,right=of acc] (det) {Détection de pas\\norme, base 1\,$g$, lissage, pic, fusion};
+  \node[bloc,right=of det] (len) {Longueur du pas\\$L = k(A + B f)$};
+  \node[bloc,right=of len] (dr) {Position\\$X_k, Y_k$\\(éq.~\ref{eq:dr})};
+  \node[bloc,right=of dr] (ui) {Écran\\pas, plan, trajet};
+  \node[capteur,below=of acc] (bous) {Boussole iOS\\cap magnétique};
+  \node[bloc,below=of det] (hf) {Filtre du cap\\lissage circulaire + historique};
+  \node[bloc,below=of dr] (pic) {Cap à l'instant du pic + mode d'affichage};
+  \draw[fl] (acc) -- (det);
+  \draw[fl] (det) -- node[lab,above]{pas} (len);
+  \draw[fl] (len) -- (dr);
+  \draw[fl] (dr) -- (ui);
+  \draw[fl] (bous) -- (hf);
+  \draw[fl] (hf) -- node[lab,above]{historique} (pic);
+  \draw[fl] ([xshift=-0.5cm]pic.north) -- node[lab,left]{cap} ([xshift=-0.5cm]dr.south);
+  \draw[fl,dashed] ([xshift=0.5cm]dr.south) -- node[lab,right]{instant du pic} ([xshift=0.5cm]pic.north);
+\end{tikzpicture}
+\caption{Flux de données de l'application finale.}
+\label{fig:flux}
+\end{figure}
+
+\subsection{Diagramme de séquence UML}
+
+Le diagramme de séquence (figure~\ref{fig:sequence}) décrit le fonctionnement en trois phases :
+\begin{enumerate}
+  \item \textbf{Démarrage} : choix du départ sur le plan, appui sur « Démarrer », une seconde
+        d'initialisation téléphone immobile ;
+  \item \textbf{Marche} : boucle toutes les 20~ms. Si un pas est confirmé, calcul du cap, de la
+        longueur et de la nouvelle position, puis affichage immédiat ;
+  \item \textbf{Fin de session} : arrêt, calibration éventuelle de la longueur de pas, export
+        du journal, remise à zéro.
+\end{enumerate}
+Chaque message porte l'exigence qu'il réalise. Le diagramme correspond au code livré ; sa
+source est \code{docs/modeling/MI12\_PDR\_sequence.mmd}.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.92\textheight,keepaspectratio]{figures/sequence-1.png}
+\caption{Diagramme de séquence UML, phases 1 et 2 (la phase 3 suit).}
+\label{fig:sequence}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/sequence-2.png}
+\caption{Diagramme de séquence UML (suite) : phase 3, fin de la session.}
+\label{fig:sequence-fin}
+\end{figure}
+
+\subsection{Modèle d'architecture AADL}
+\label{sec:aadl}
+
+Le modèle AADL (\code{docs/modeling/MI12\_PDR.aadl}) décrit l'architecture matérielle et
+logicielle :
+\begin{itemize}
+  \item \textbf{Matériel} : processeur de l'iPhone (ordonnancement RMS), mémoire, bus, et les
+        dispositifs accéléromètre, boussole, capteurs de diagnostic, écran tactile, écran.
+  \item \textbf{Logiciel} : un processus \code{PDR\_Process} qui contient quatre threads
+        (tableau~\ref{tab:threads}).
+  \item \textbf{Flux de bout en bout} \code{pas\_vers\_affichage} : de la détection d'un pas à
+        l'affichage, avec une latence maximale de 250~ms (\req{REQ-DR-EXT-06}).
+\end{itemize}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Threads du modèle AADL. Les temps d'exécution viennent des mesures de la section~\ref{sec:temps}.}
+\label{tab:threads}
+\begin{tabularx}{\textwidth}{@{}lllllL@{}}
+\toprule
+\textbf{Thread} & \textbf{Déclenchement} & \textbf{Période} & \textbf{Échéance} & \textbf{Temps d'exéc.} & \textbf{Rôle} \\
+\midrule
+\code{Acquisition} & périodique & 20~ms & 20~ms & 0,05--1,4~ms & lecture des capteurs, journal \\
+\code{Step\_Detection} & périodique & 20~ms & 20~ms & 0,05--1,4~ms & détection des pas \\
+\code{Dead\_Reckoning} & sporadique & $\ge 320$~ms & 20~ms & 0,05--1,4~ms & cap, longueur, position \\
+\code{UI} & hybride & 100~ms & 100~ms & 1--80~ms & affichage \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le thread \code{Dead\_Reckoning} est sporadique : il ne s'exécute qu'à chaque pas, et deux pas
+sont séparés d'au moins 320~ms (fenêtre de fusion du détecteur). Le thread d'affichage est
+hybride : il est rafraîchi toutes les 100~ms, et tout de suite à chaque nouveau pas.
+Les figures~\ref{fig:aadl-sys} et~\ref{fig:aadl-proc} sont les vues graphiques générées par OSATE.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/aadl_system.png}
+\caption{Vue AADL du système \code{PDR\_System.Impl} : dispositifs, plateforme et processus applicatif.}
+\label{fig:aadl-sys}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/aadl_process.png}
+\caption{Vue AADL du processus \code{PDR\_Process.Impl} : les quatre threads, leurs connexions,
+et le flux \code{pas\_vers\_affichage} (trait épais).}
+\label{fig:aadl-proc}
+\end{figure}
+
+\paragraph{Vérification avec OSATE 2.20.} Le modèle a été chargé, validé et instancié avec
+OSATE~2.20 :
+\begin{itemize}
+  \item validation : 0 erreur, 0 avertissement ;
+  \item instanciation de \code{PDR\_System.Impl} : 4 threads, 5 dispositifs, 10 connexions,
+        1 flux de bout en bout ;
+  \item analyse de latence du flux \code{pas\_vers\_affichage} : voir section~\ref{sec:latence}.
+\end{itemize}
+Cette vérification a révélé deux erreurs dans la première version du modèle, corrigées
+depuis (section~\ref{sec:ecarts}).
+
+% ===========================================================================
+\section{Analyse temporelle}
+\label{sec:temps}
+
+Deux contraintes temporelles sont à vérifier :
+\begin{itemize}
+  \item chaque échantillon de l'accéléromètre arrive toutes les 20~ms : son traitement doit
+        durer nettement moins de 20~ms, sinon des échantillons sont perdus ;
+  \item le délai entre la détection d'un pas et l'affichage de la nouvelle position doit
+        rester inférieur à 250~ms (\req{REQ-DR-EXT-06}).
+\end{itemize}
+
+\subsection{Mesure du WCET}
+
+JavaScript n'est pas un langage temps réel : le ramasse-miettes et l'ordonnanceur peuvent
+interrompre le calcul à tout moment. Un WCET théorique n'est donc pas calculable. Nous avons
+fait une \textbf{mesure empirique} (maximum observé), de deux façons
+(tableau~\ref{tab:methodes-wcet}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Méthodes de mesure du temps d'exécution.}
+\label{tab:methodes-wcet}
+\begin{tabularx}{\textwidth}{@{}lLL@{}}
+\toprule
+ & \textbf{Mesure A : sur PC} & \textbf{Mesure B : sur l'iPhone} \\
+\midrule
+Moteur & Node.js 24 (V8, compilateur JIT) & Hermes, dans l'application \\
+Objet & chaque fonction de \code{src/pdr/}, seule & le callback complet de l'accéléromètre \\
+Méthode & lots de 1000 appels, 2000 lots (\code{npm run wcet}) & \code{performance.now()} au début et à la fin du callback ; on garde le maximum \\
+Limite & beaucoup plus rapide que le téléphone & ne couvre que les essais réalisés \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La mesure B est la référence : c'est le vrai téléphone, le vrai moteur, avec le ramasse-miettes.
+La mesure A sert à comparer les fonctions entre elles et à vérifier que leur coût est borné.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Mesure A : temps par appel sur PC, en \textmu s (2026-11-27).}
+\label{tab:wcet-a}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Fonction} & \textbf{moyenne} & \textbf{p99} & \textbf{max} \\
+\midrule
+\code{StepDetector.process()} (détection) & 0,042 & 0,102 & 0,273 \\
+\code{HeadingFilter.push()} (lissage du cap) & 0,044 & 0,061 & 0,242 \\
+\code{HeadingHistory.at()} (cap à l'instant du pic) & 0,111 & 0,164 & 0,282 \\
+\code{StepLengthModel.next()} (longueur du pas) & 0,091 & 0,168 & 0,307 \\
+\code{DeadReckoning.step()} (position, tracé plein) & 0,085 & 0,126 & 3,27 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Toutes les fonctions ont des boucles bornées (tampons de taille fixe) : leur coût ne grandit pas
+avec la durée de la marche. Le cas le plus cher est le tracé plein (2000 points), où l'on retire
+le plus ancien point à chaque pas.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Mesure B : maximum du callback complet sur l'iPhone (« Traitement max », 2026-11-27).}
+\label{tab:wcet-b}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Essai} & \textbf{Traitement max} \\
+\midrule
+Calibration 20~m (premier essai après rechargement) & \textbf{1\,320~\textmu s} \\
+Rechargement suivant (immobile) & 1\,151~\textmu s \\
+20~m, trois essais & 111 / 89 / 77~\textmu s \\
+Boucles, trois essais & 96 / 108 / 110~\textmu s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les valeurs autour de 1,2--1,3~ms n'apparaissent qu'au premier essai après le rechargement de
+l'application (compilation des fonctions au premier appel, ramasse-miettes). Ensuite, le maximum
+reste vers 0,1~ms.
+
+\paragraph{Valeur retenue.} Nous retenons le pire cas mesuré sur l'iPhone, arrondi à
+\textbf{1,4~ms}, comme borne de chaque thread de calcul du modèle AADL. C'est volontairement
+pessimiste : en réalité, les trois threads se partagent ces 1,32~ms. Même en additionnant les
+trois (4,2~ms), on reste bien en dessous de la période de 20~ms. La charge au pire est d'environ
+7~\% de la période.
+
+\subsection{Latence de bout en bout}
+\label{sec:latence}
+
+\paragraph{Analyse sur le modèle.} L'analyse de latence d'OSATE~2.20 (système asynchrone) sur
+le flux \code{pas\_vers\_affichage} donne :
+
+\begin{table}[htbp]
+\centering\small
+\caption{Latence du flux pas $\rightarrow$ affichage selon OSATE (limite 250~ms).}
+\label{tab:latence}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Pire cas pris égal à} & \textbf{Détection} & \textbf{Position} & \textbf{Affichage} & \textbf{Total} & \textbf{Résultat} \\
+\midrule
+Échéance (\code{Deadline}) & 20~ms & 20~ms & 100~ms & \textbf{140~ms} & respecté \\
+Temps d'exécution max & 1,4~ms & 1,4~ms & 80~ms & \textbf{82,8~ms} & respecté \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Mesure sur l'iPhone.} L'application mesure elle-même ce délai, du moment où
+l'algorithme confirme un pas jusqu'au rendu de l'écran. Sur sept essais du 27 novembre, le
+maximum par essai est 77 / 37 / 39 / 36 / 36 / 38 / 37~ms. \textbf{Aucun pas n'a dépassé
+250~ms}. Le maximum mesuré (77~ms) est sous la borne du modèle (82,8~ms).
+
+\paragraph{Point de départ du délai.} Depuis le \emph{pic} d'accélération, le délai est
+d'environ 360~ms. Le détecteur V2 attend en effet jusqu'à 320~ms avant de confirmer un pas, pour
+fusionner les doubles pics (section~\ref{sec:detection}). L'exigence porte sur la détection
+« par l'algorithme », c'est-à-dire la confirmation : c'est ce délai qui est comparé à 250~ms.
+Ce retard n'a pas d'effet sur la position, car le pas est daté à l'instant de son pic et le
+cap est lu à cet instant.
+
+% ===========================================================================
+\section{Développement incrémental}
+\label{sec:dev}
+
+Le développement a suivi une approche incrémentale : une première version simple qui réalise
+le cœur de la fonction, puis des versions d'amélioration guidées par les essais. Le
+tableau~\ref{tab:increments} résume les étapes du prototype principal.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Incréments du prototype principal.}
+\label{tab:increments}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{2.0cm}L@{}}
+\toprule
+\textbf{Incrément} & \textbf{Période} & \textbf{Contenu} \\
+\midrule
+I1 & oct.--nov. & Faisabilité : accéléromètre à 50~Hz, boussole iOS, détecteur V1 (pics), longueur de pas constante, trajectoire sur Apple Plans. \\
+I2 & 13 nov. & Détecteur V2 (fusion des pics dans 320~ms) ; essai de fusion gyroscope + boussole, abandonnée ; premiers essais en boucle. \\
+I3 & 20 nov. & Essais de fermeture sur plusieurs boucles ; départ fixé sur un point connu ; plan intérieur. \\
+I4 & 26--27 nov. & Alignement sur les exigences finales : longueur de pas $L = k(A + Bf)$ avec calibration, cap à l'instant du pic, horodatage des capteurs, mesure du délai, journal CSV, plan vectoriel du PG1, tests unitaires ; validation finale. \\
+I5 & 27 nov.\newline--4 déc. & Interface finale (carte plein écran, réglages dans une feuille, canevas vierge) ; correction de l'échelle du plan PG1 ; colonnes de diagnostic dans le journal. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Faisabilité : capteurs, cap et carte}
+
+\paragraph{Accéléromètre.} Le module \code{expo-sensors} donne l'accélération sur trois axes,
+en $g$, avec un horodatage du capteur. Nous demandons une période de 20~ms. La fréquence est
+calculée à partir des horodatages du capteur, et non à partir de l'arrivée des callbacks
+JavaScript : elle reflète donc le vrai rythme d'échantillonnage. Elle est stable à 50~Hz,
+au repos comme en marche (\req{REQ-EXT-01}).
+
+\paragraph{Cap.} Le cap vient de la boussole d'iOS (\code{expo-location}, fonction
+\code{watchHeadingAsync}). iOS compense déjà l'inclinaison du téléphone. Le cap est envoyé par
+événements, quand il change d'au moins 1°. L'application n'appelle aucune fonction de position :
+ni \code{getCurrentPositionAsync}, ni \code{watchPositionAsync} (\req{REQ-DR-EXT-07}).
+
+\paragraph{Carte.} Le sujet suggère d'étudier l'apport de Google Maps. L'API Google Maps
+Static demande une clé et une facturation ; nous avons donc utilisé \code{react-native-maps},
+qui affiche Apple Plans dans Expo Go sans clé. La trajectoire, calculée en mètres autour du
+point de départ, est convertie en latitude et longitude pour l'affichage.
+
+\begin{etude}{acquisition, carte et cap calculé}
+Le prototype exploratoire a validé les mêmes points de départ. Une application de test a
+acquis 163 échantillons en 3,2~s, soit environ 50,9~Hz (figure~\ref{fig:eq-acq}). Un premier
+essai de Google Maps a permis de choisir le départ sur la carte et de l'associer à l'origine
+$(0,0)$ du repère local.
+
+Un cap magnétique \emph{calculé} (accéléromètre + magnétomètre, avec compensation de
+l'inclinaison, selon le principe du cours) a aussi été comparé au cap fourni par iOS. Sur un
+essai « orientation initiale, rotation de 90°, retour », les écarts ont été de $-17$°,
+$-6{,}4$° et $-9$°. Les écarts dépendent de l'orientation et de l'historique de manipulation
+du téléphone ; les causes possibles sont la calibration magnétique, l'environnement et les
+limites du traitement. Le cap d'iOS a donc été retenu, ce qui rejoint le choix du prototype
+principal.
+\end{etude}
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth,height=4.6cm,keepaspectratio]{figures/equipe/fig01.png}
+  \caption{Acquisition}\label{fig:eq-acq}
+\end{subfigure}\hfill
+\begin{subfigure}{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth,height=4.6cm,keepaspectratio]{figures/equipe/fig02.png}
+  \caption{Départ sur Google Maps}
+\end{subfigure}\hfill
+\begin{subfigure}{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth,height=4.6cm,keepaspectratio]{figures/equipe/fig03.jpeg}
+  \caption{Test de détection}
+\end{subfigure}\hfill
+\begin{subfigure}{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth,height=4.6cm,keepaspectratio]{figures/equipe/fig04.png}
+  \caption{Cap calculé / cap iOS}
+\end{subfigure}
+\caption{Études de faisabilité du prototype exploratoire.}
+\label{fig:eq-faisabilite}
+\end{figure}
+
+\subsection{Détection des pas : V1 puis V2}
+\label{sec:detection}
+
+\paragraph{Traitement du signal.} Pour chaque échantillon :
+\begin{enumerate}
+  \item norme de l'accélération $\|a\| = \sqrt{a_x^2 + a_y^2 + a_z^2}$, indépendante de
+        l'orientation du téléphone ;
+  \item ligne de base à 1\,$g$ : moyenne glissante sur 50 échantillons (1~s) ;
+  \item accélération dynamique $\|a\| - \text{base}$, lissée sur 5 échantillons (100~ms).
+\end{enumerate}
+
+\paragraph{Version 1.} Un pas est compté à chaque pic local (sur 3 points) supérieur à
+0,15\,$g$. Cette version est simple, mais elle compte trop : un pas produit souvent deux pics
+(impact du talon, puis poussée), et les oscillations de la main en ajoutent. Sur un aller-retour
+de 88~m, V1 a compté 153 pas contre 123 pour V2, soit \textbf{24~\% de trop}.
+
+\paragraph{Version 2.} Les pics séparés de moins de 320~ms sont fusionnés : on garde celui de
+plus grande amplitude, et le pas est daté à l'instant de ce pic. 320~ms correspond à une
+fréquence de 3~Hz, au-dessus de la marche rapide (environ 2,2~Hz). Le pas est confirmé à la
+fermeture de la fenêtre. V1 et V2 tournent en parallèle sur les mêmes échantillons ; V2 pilote
+la position.
+
+\paragraph{Ce que nous avons appris.}
+\begin{itemize}
+  \item Sur 5 trajets de 14~m comptés à la main (100 pas), V2 a détecté 98 pas.
+  \item En marche normale, l'erreur restante est surtout au \emph{démarrage} : le premier pas
+        produit parfois plusieurs pics espacés de plus de 320~ms, et V2 compte un pas de trop.
+  \item Une variante (fenêtre ancrée sur le pic le plus fort au lieu du premier) a été
+        rejouée sur les journaux réels : erreurs $-1/+1/+1$ au lieu de $0/+1/+2$, donc pas de
+        gain net. Nous avons gardé la version d'origine.
+  \item Dans les virages, le nombre de pas varie davantage : sur une même boucle d'environ
+        35~m, 44 à 50 pas selon l'essai.
+\end{itemize}
+
+\subsection{Longueur du pas}
+\label{sec:longueur}
+
+\paragraph{Constante, puis calibrée.} La première version utilisait une longueur constante de
+0,70~m. Un aller-retour de 88~m mesuré (123 pas) a donné 0,715~m par pas : la valeur a été
+calibrée à 0,71~m. Mais les essais ont montré que la longueur réelle varie avec l'allure :
+sur la même ligne droite de 20~m, nous avons fait 32, 28 et 25 pas, soit des pas de 0,63 à
+0,80~m. Une longueur constante ne peut pas suivre ces variations.
+
+\paragraph{Modèle final : longueur fonction de la fréquence de pas.}
+\begin{equation}
+  L = k \,(A + B\,f), \qquad A = 0{,}265~\text{m}, \quad B = 0{,}25~\text{m/Hz},
+  \label{eq:longueur}
+\end{equation}
+où $f$ est la fréquence de pas et $k$ un coefficient de calibration propre à l'utilisateur.
+Pour $f = 1{,}8$~Hz et $k=1$, on retrouve $L = 0{,}715$~m. Détails :
+\begin{itemize}
+  \item $f$ est l'inverse de la \emph{médiane} des 4 derniers intervalles entre pas, ce qui
+        rend le modèle robuste à un intervalle aberrant ;
+  \item un intervalle de moins de 400~ms (double pic au démarrage) est ignoré ; un intervalle
+        de plus de 1,5~s (arrêt) efface l'historique ;
+  \item $f$ est bornée à $[1{,}0 ; 2{,}5]$~Hz, $L$ à $[0{,}4 ; 1{,}1]$~m, $k$ à $[0{,}5 ; 1{,}5]$.
+\end{itemize}
+
+\paragraph{Calibration.} Après un parcours de longueur connue, l'utilisateur saisit la
+distance réelle et appuie sur « Calibrer » :
+$k \leftarrow k \times D_{\text{réelle}} / D_{\text{estimée}}$. Le coefficient est enregistré
+sur le téléphone. Lors de la calibration finale (27 pas sur 20~m), $k = 1{,}034$.
+
+\begin{etude}{comparaison de trois modèles de longueur}
+\textbf{Point de départ.} La revue de Vezočnik et Jurič \cite{vezocnik2019} montre que des
+paramètres individualisés améliorent la précision, et que les modèles fondés sur la cadence
+sont une piste pertinente, à évaluer dans les conditions d'usage.
+
+\textbf{Modèles comparés} (même détecteur, même cap) :
+\begin{itemize}
+  \item pas fixe : $L_k = 0{,}70$~m ;
+  \item cadence : $L_k = \mathrm{clamp}\left[0{,}70 + 0{,}18\,(f_k - 1{,}8) ;\ 0{,}45 ;\ 0{,}95\right]$,
+        cadence lissée avec $\alpha = 0{,}25$. Les coefficients ont été choisis pour les
+        premiers essais ; ce ne sont pas des paramètres universels ;
+  \item Weinberg : $L_k = K\,(\Delta a_k)^{1/4}$, avec $\Delta a_k = a_{\max,k} - a_{\min,k}$
+        sur la norme filtrée, centrée sur la gravité (et non l'accélération verticale). Le
+        premier pas vaut 0,70~m ; $K_0 = 0{,}90$ est une hypothèse de départ.
+\end{itemize}
+
+\textbf{Protocole.} Un parcours de référence d'environ 22~m (onze dalles d'environ 2~m) a
+été parcouru dix fois à allure normale (figure~\ref{fig:eq-longueur}). Pendant ces dix essais,
+$K$ était recalculé entre les essais :
+$K = \sum_i (D_i - 0{,}70) \,/\, \sum_i \sum_{k=2}^{N_i} (\Delta a_{i,k})^{1/4}$.
+Les erreurs moyennes de cette phase (1,72 / 0,67 / 0,75~m) décrivent une calibration
+progressive, pas une validation.
+
+\textbf{Validation à paramètres figés.} Six nouveaux parcours de 22~m (deux lents, deux
+normaux, deux rapides), avec $K = 0{,}74$ fixé avant le premier essai :
+
+\smallskip
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Pas fixe} & \textbf{Cadence} & \textbf{Weinberg} \\
+\midrule
+MAE sur 6 essais & 2,00~m & \textbf{0,82~m} & 1,03~m \\
+Réduction par rapport au pas fixe & --- & 59,0~\% & 48,4~\% \\
+\midrule
+Erreur signée, allure lente & $+2{,}85$~m & $+0{,}89$~m & $+1{,}64$~m \\
+Erreur signée, allure normale & $+1{,}45$~m & $+0{,}54$~m & $+0{,}43$~m \\
+Erreur signée, allure rapide & $-1{,}70$~m & $-1{,}03$~m & $-1{,}02$~m \\
+\bottomrule
+\end{tabular}
+\smallskip
+
+\raggedright
+Les trois modèles surestiment la distance à allure lente et normale, et la sous-estiment à
+allure rapide. Le modèle à cadence a la plus faible MAE et ne demande pas de calibrer $K$.
+Ces résultats portent sur un seul utilisateur et six parcours ; ils ne démontrent pas une
+supériorité universelle.
+\end{etude}
+
+Les deux prototypes arrivent donc à la même conclusion, par deux chemins différents : la
+longueur du pas doit suivre la cadence. C'est le choix de l'application finale
+(équation~\ref{eq:longueur}).
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}{0.30\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/equipe/fig07.jpeg}
+  \caption{Parcours de référence (22~m)}
+\end{subfigure}\hfill
+\begin{subfigure}{0.66\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/equipe/fig10.png}\\[2pt]
+  \includegraphics[width=\linewidth]{figures/equipe/fig11.png}
+  \caption{Erreur absolue des six essais de validation (haut) ; erreur signée selon l'allure (bas)}
+\end{subfigure}
+\caption{Comparaison des modèles de longueur du pas (prototype exploratoire).}
+\label{fig:eq-longueur}
+\end{figure}
+
+\subsection{Estimation du cap}
+\label{sec:cap}
+
+\paragraph{Filtrage.} Le cap d'iOS est lissé par un filtre exponentiel sur le cercle
+($\alpha = 0{,}2$), pour éviter les sauts entre 359° et 1°. Les dernières valeurs sont gardées
+dans un historique de 64 entrées. Quand un pas est confirmé, on lit dans cet historique le cap
+\emph{à l'instant du pic}, et non le cap courant, qui a jusqu'à 320~ms de retard.
+
+\paragraph{Initialisation.} Au démarrage, le téléphone reste immobile une seconde. $\theta_0$
+est la moyenne circulaire des caps reçus pendant cette seconde. L'initialisation se termine à
+l'échéance, même si iOS n'a pas envoyé de nouveau cap (le cap ne change pas quand le téléphone
+est immobile).
+
+\paragraph{Modes d'affichage.} Le cap utilisé pour la position dépend du fond choisi :
+\begin{itemize}
+  \item \textbf{Apple Plans} (nord en haut) : cap magnétique + déclinaison (1,5° à Compiègne) ;
+  \item \textbf{canevas vierge} (pour un essai n'importe où) : cap $- \theta_0$ ; le haut de
+        l'écran est la direction du regard au démarrage ;
+  \item \textbf{plan PG1} : cap $-$ orientation magnétique du haut du plan, mesurée sur place
+        à la boussole (33°).
+\end{itemize}
+
+\paragraph{Essai de fusion gyroscope + boussole.} Le sujet cite le gyroscope. Nous avons donc
+implémenté un filtre complémentaire : intégration de la vitesse de rotation autour de la
+verticale, corrigée lentement par la boussole. Sur une boucle, le cap fusionné s'est écarté de
+\textbf{58°} de la boussole, et la fermeture a été moins bonne (6,5~\% de la distance, contre
+3,0~\% avec la boussole seule ; figure~\ref{fig:gyro}). Les causes identifiées sont le biais
+résiduel du gyroscope et la projection sur la verticale, perturbée par le balancement de la
+marche. Une simulation sur PC avait donné un résultat favorable, parce qu'elle ne modélisait pas
+la dérive du biais : la simulation ne remplace pas l'essai réel. La fusion a été abandonnée ;
+le code reste dans l'application, désactivé (\code{ENABLE\_GYRO\_FUSION = false}).
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}{0.26\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/essais/2026-11-13-1127-boussole-65pas.jpg}
+  \caption{Boussole seule : 1,49~m (3,0~\%)}
+\end{subfigure}\hspace{1.5cm}
+\begin{subfigure}{0.26\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/essais/2026-11-13-1129-fusion-74pas.jpg}
+  \caption{Fusion gyroscope : 3,60~m (6,5~\%)}
+\end{subfigure}
+\caption{Fermeture d'une boucle avec et sans fusion gyroscope (13 novembre, Apple Plans).}
+\label{fig:gyro}
+\end{figure}
+
+\begin{etude}{cap adaptatif et combinaisons}
+Quatre méthodes de cap ont été comparées sur les mêmes pas, avec un pas fixe de 0,70~m :
+\begin{itemize}
+  \item cap brut : dernière valeur d'iOS au moment du pas ;
+  \item moyenne par pas : moyenne circulaire des valeurs reçues pendant le pas ;
+  \item moyenne sur trois pas ;
+  \item cap adaptatif : moyenne sur trois pas en ligne droite, moyenne par pas en virage
+        (écart d’au moins 12° entre deux pas, pendant deux pas), cap brut à la reprise après une pause
+        ($\ge 1{,}2$~s). Ces seuils sont exploratoires.
+\end{itemize}
+
+Quatre configurations ont ensuite été évaluées sur deux acquisitions (fermeture en m) :
+
+\smallskip
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Configuration} & \textbf{160 pas} & \textbf{176 pas} \\
+\midrule
+A --- pas fixe + cap brut & 2,22 & 4,26 \\
+B --- cadence + cap brut & 1,64 & 3,84 \\
+C --- pas fixe + cap adaptatif & 4,31 & 2,39 \\
+D --- cadence + cap adaptatif & 3,67 & 1,56 \\
+\bottomrule
+\end{tabular}
+\smallskip
+
+\raggedright
+Le modèle à cadence réduit la fermeture dans les deux acquisitions, quel que soit le cap.
+L'effet du cap adaptatif varie : il dégrade l'essai de 160 pas et améliore celui de 176 pas.
+Le lissage peut aider en ligne droite et gêner dans les virages. Ces essais ne montrent pas
+d'amélioration systématique.
+\end{etude}
+
+\subsection{Cartographie et plan intérieur}
+
+L'application propose trois fonds (réglages) :
+\begin{itemize}
+  \item \textbf{Apple Plans} (par défaut) : le départ est un point fixe connu, à l'entrée du
+        hall du PG1 ; l'utilisateur peut le déplacer en touchant la carte. Aucune position GPS
+        n'est demandée.
+  \item \textbf{Plan PG1} : plan vectoriel tracé d'après le plan d'évacuation du bâtiment.
+  \item \textbf{Canevas vierge} : grille métrique centrée sur le départ, qui s'agrandit avec le
+        trajet. Il sert aux essais hors du PG1.
+\end{itemize}
+
+\paragraph{Correction de l'échelle du plan.} Lors d'un essai en mode plan, un trajet réel
+dans l'aile J est sorti du bâtiment sur l'écran. Nous avons superposé le plan aux emprises
+des bâtiments du cadastre (données OpenStreetMap), et cherché l'échelle et l'angle qui donnent
+le meilleur recouvrement (figure~\ref{fig:cadastre}). Les formes du plan étaient justes, mais
+il était \textbf{31~\% trop petit} : le repère d'échelle avait été mesuré à 27,1~m en marchant
+avec l'application, alors qu'il mesure 35,5~m. Après correction, l'aile J mesure 55,3~m sur le
+plan pour 57,2~m au cadastre.
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}{0.42\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/essais/2026-12-03-plan-vs-cadastre-avant.png}
+  \caption{Plan avant correction}
+\end{subfigure}\hspace{0.8cm}
+\begin{subfigure}{0.42\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/essais/2026-12-03-plan-vs-cadastre-ajuste.png}
+  \caption{Plan à l'échelle $\times 1{,}31$}
+\end{subfigure}
+\caption{Plan PG1 (bleu) superposé au cadastre (rouge). Données © contributeurs OpenStreetMap.}
+\label{fig:cadastre}
+\end{figure}
+
+\begin{etude}{premières trajectoires}
+Dans un repère local Est--Nord, un parcours en couloir (ligne droite, virage d'environ 90°,
+retour) a donné une erreur de fermeture d'environ 3,9~m pour 89,6~m estimés
+(figure~\ref{fig:eq-traj}a). Sur le plan du PG1, avec un pas constant de 0,70~m, un parcours
+de 98,7~m s'est terminé à 1,86~m de l'origine (figure~\ref{fig:eq-traj}b). La forme du
+parcours est bien reproduite. Mais une faible fermeture ne garantit pas une faible erreur le
+long du trajet : des erreurs peuvent se compenser au retour. Les sources d'erreur identifiées
+(pas constant, perturbations du cap, orientation du téléphone, origine placée à la main) ont
+motivé les études de longueur et de cap.
+\end{etude}
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}{0.25\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/equipe/fig05.png}
+  \caption{Repère local}
+\end{subfigure}\hspace{1.2cm}
+\begin{subfigure}{0.25\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/equipe/fig06.png}
+  \caption{Plan PG1}
+\end{subfigure}
+\caption{Premières trajectoires du prototype exploratoire.}
+\label{fig:eq-traj}
+\end{figure}
+
+\subsection{Comparaison des deux prototypes et choix final}
+\label{sec:choix}
+
+Le prototype principal a été intégré au prototype exploratoire comme configuration~E, pour
+comparer les solutions sur les mêmes données. E associe le détecteur V2, la longueur de pas
+fondée sur la cadence avec calibration (éq.~\ref{eq:longueur}) et le filtrage du cap. Les
+cinq configurations A à E ont été calculées sur une même acquisition, avec le même départ sur
+le plan PG1 (figure~\ref{fig:comparaison}).
+
+\begin{figure}[tbp]
+\centering
+\begin{minipage}[c]{0.36\textwidth}\centering
+\includegraphics[width=\linewidth]{figures/equipe/fig13.png}
+\caption{Trajectoires des cinq configurations sur le plan PG1. Dans l'interface, « Nous »
+désigne les configurations A--D du prototype exploratoire et « Autre projet » la
+configuration~E.}
+\label{fig:comparaison}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.6\textwidth}\centering\small
+\captionof{table}{Comparaison des configurations B et E sur la même acquisition.}
+\label{tab:comparaison}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Indicateur} & \textbf{B} & \textbf{E (principal)} \\
+ & \footnotesize(cadence + cap brut) & \\
+\midrule
+Pas détectés & 352 & 341 \\
+Distance estimée & 237,98~m & 229,63~m \\
+Position finale $(x ; y)$ & $(-7{,}89 ; 6{,}69)$~m & $(-8{,}42 ; 4{,}71)$~m \\
+Distance de fermeture & 10,34~m & \textbf{9,65~m} \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{figure}
+
+Les trajectoires ont une dérive latérale commune au retour. Sur cet essai, E a une fermeture
+légèrement plus faible que B ; son paramétrage et sa calibration semblent mieux adaptés aux
+conditions d'essai. \textbf{E a donc été retenue pour l'application finale.} Cette
+comparaison porte sur une seule acquisition : elle oriente le choix, mais ne constitue pas une
+preuve statistique.
+
+\paragraph{Synthèse des choix.}
+\begin{itemize}
+  \item longueur du pas fondée sur la cadence, avec calibration par l'utilisateur ;
+  \item cap fourni par iOS, lissé, lu à l'instant du pic ;
+  \item pas de fusion gyroscope ;
+  \item détecteur V2 (fusion des pics dans 320~ms).
+\end{itemize}
+
+% ===========================================================================
+\section{Procédure de test et validation}
+\label{sec:tests}
+
+\subsection{Tests unitaires}
+
+Les fonctions de \code{src/pdr/} et le plan sont testés sous Node.js (\code{npm test},
+32 tests, tous réussis). Les signaux d'entrée sont synthétiques et connus à l'avance :
+\begin{itemize}
+  \item \textbf{détection} : marche régulière à 1,8~Hz (un pas par cycle), double pic par pas
+        (V1 compte deux fois, V2 fusionne), téléphone immobile 30~s (aucun pas), espacement
+        minimal entre pas confirmés, datation par le pic le plus fort ;
+  \item \textbf{longueur du pas} : valeur au premier pas (0,715~m), croissance avec la
+        fréquence, oubli après un arrêt, rejet des intervalles trop courts, robustesse de la
+        médiane, bornes de $k$ et calibration ;
+  \item \textbf{position} : convention des axes (cap 0 = nord, 90 = est), boucle carrée
+        fermée (fermeture nulle), mémoire bornée du tracé ;
+  \item \textbf{cap} : passage 359° $\rightarrow$ 1° sans saut, moyenne circulaire de $\theta_0$,
+        fin de l'initialisation sans nouvel événement, lecture de l'historique ;
+  \item \textbf{plan} : échelle (35,5~m), formes dans le cadre, départ dans le hall, longueur
+        de l'aile J.
+\end{itemize}
+Un test met aussi en évidence une limite du critère de fermeture : un biais de cap constant ne
+crée aucune erreur de fermeture sur un aller-retour.
+
+\subsection{Protocole des essais sur iPhone}
+
+Les essais suivent un protocole écrit, une section par exigence (\code{tests/protocole-essais.md}) :
+\begin{itemize}
+  \item téléphone tenu devant soi, bord supérieur dans le sens de la marche (\req{REQ-DR-EXT-08}) ;
+  \item immobile pendant l'initialisation, puis une seconde de plus avant de marcher ;
+  \item calibration de $k$ sur 20~m avant les essais de distance ;
+  \item relevé par capture d'écran, et journal CSV exporté pour les essais importants ;
+  \item distances de référence mesurées au sol.
+\end{itemize}
+Le journal CSV contient une ligne par échantillon (accélération, cap, pas V1 et V2, longueur,
+position). Il permet de rejouer un essai hors ligne (\code{npm run replay}) et d'expliquer une
+anomalie après coup.
+
+\subsection{Essais intermédiaires et enseignements}
+
+Avant la version finale des exigences, plusieurs essais de fermeture ont été faits avec une
+longueur de pas constante, et un critère provisoire (fermeture $\le 10~\%$ de la distance) :
+
+\begin{table}[htbp]
+\centering\small
+\caption{Essais intermédiaires (13 et 20 novembre).}
+\label{tab:intermediaires}
+\begin{tabularx}{\textwidth}{@{}lccL@{}}
+\toprule
+\textbf{Essai} & \textbf{Distance} & \textbf{Fermeture} & \textbf{Remarque} \\
+\midrule
+Boucle, 13 nov. & 46,9~m & 0,95~m (2,0~\%) & boucle avec virages \\
+Aller-retour, 13 nov. & 88~m & 0,17~m (0,2~\%) & un biais de cap constant s'annule \\
+Boucle de 15,2~m $\times 3$, 20 nov. & 15,2~m & 3,0 / 13,3 / 13,1~\% & parcours trop court \\
+4 tours, $\times 3$, 20 nov. & 60,8~m & 0,3 / 2,9 / 1,6~\% & longueur constante 0,71~m \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}{0.24\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/essais/2026-11-20-1056-4tours-93pas.png}
+  \caption{4 tours, 60,8~m}
+\end{subfigure}\hspace{0.6cm}
+\begin{subfigure}{0.24\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/essais/2026-11-27-1013-calib-27pas.png}
+  \caption{Calibration sur 20~m}
+\end{subfigure}\hspace{0.6cm}
+\begin{subfigure}{0.24\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/essais/2026-11-27-1035b-20m-28pas.png}
+  \caption{20~m : 20,43~m estimés}
+\end{subfigure}
+\caption{Captures d'écran d'essais (20 et 27 novembre).}
+\label{fig:essais}
+\end{figure}
+
+Ces essais nous ont appris quatre choses, qui ont orienté la suite :
+\begin{enumerate}
+  \item \textbf{Un aller-retour ne mesure pas l'erreur de cap.} Sur un aller-retour, un biais
+        de cap constant s'annule exactement. Le très bon résultat (0,2~\%) montre seulement que
+        les pas et leur longueur sont cohérents. L'exigence finale utilise donc un parcours
+        fermé avec virages.
+  \item \textbf{Sur un parcours court, un seul pas pèse lourd.} Sur 15~m, un pas représente
+        près de 5~\% de la distance. L'exigence finale fixe un parcours de référence d'au moins
+        40~m et une erreur en mètres.
+  \item \textbf{Le nombre de pas varie plus que prévu.} Sur les 4 tours, 83 à 93 pas pour la
+        même distance : la longueur réelle du pas varie de 0,65 à 0,73~m. Cela a motivé le
+        modèle fondé sur la cadence.
+  \item \textbf{La simulation ne remplace pas l'essai réel} (fusion gyroscope, section~\ref{sec:cap}).
+\end{enumerate}
+
+\subsection{Validation finale}
+
+La validation finale a été faite les 26 et 27 novembre avec l'application finale, selon le
+protocole. Le tableau~\ref{tab:validation} donne les résultats.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{2.2cm}@{}}
+\caption{Résultats de la validation finale sur iPhone.}\label{tab:validation}\\
+\toprule
+\textbf{Exigence} & \textbf{Essai} & \textbf{Résultat} & \textbf{Verdict} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Exigence} & \textbf{Essai} & \textbf{Résultat} & \textbf{Verdict} \\
+\midrule
+\endhead
+\req{REQ-EXT-01} & fréquence, au repos et en marche & 50~Hz dans les deux cas & \ok \\
+\req{REQ-DR-EXT-11} & immobile 30~s & 0 pas (V1 et V2) & \ok \\
+\req{REQ-FCT-06} & calibration sur 20~m & 27 pas, 19,34~m estimés, $k = 1{,}034$ & \ok \\
+\req{REQ-EXT-02} & 100 pas comptés à la main, $\times 3$ & 100 / 101 / 102 (écart 0 / 1 / 2) & \ok \\
+\req{REQ-DR-EXT-03} & ligne droite de 20~m, $\times 3$ & 19,87 / 20,43 / 20,03~m (écart $\le 0{,}43$~m) & \ok \\
+\req{REQ-DR-EXT-04} & boucle de plus de 40~m, $\times 2$ & 52,09~m : 1,24~m ; 55,00~m : 0,61~m & \ok \\
+\req{REQ-DR-EXT-06} & délai pas $\rightarrow$ affichage, 7 essais & max 77~ms ; aucun pas au-delà de 250~ms & \ok \\
+Temps d'exécution & « Traitement max », 7 essais & max 1,32~ms $\ll$ 20~ms & \ok \\
+\req{REQ-FCT-05, 09--13} & démonstration & départ, démarrage/arrêt, pas, position, trajet, remise à zéro & \ok \\
+\req{REQ-DR-EXT-07, 10} & inspection du code & aucun appel de position ; calcul sur le téléphone & \ok \\
+\bottomrule
+\end{longtable}
+}
+
+\paragraph{La longueur adaptative, vérifiée sur la ligne droite.} Sur les trois essais de
+20~m, nous avons fait 32, 28 et 25 pas. Avec une longueur fixe de 0,71~m, deux essais sur trois
+auraient dépassé 2~m d'erreur (22,72~m et 17,75~m). Avec le modèle de cadence, les trois sont
+à moins de 0,5~m. C'est une confirmation directe de \req{REQ-FCT-06}.
+
+\subsection{Fiabilité et exhaustivité des essais}
+
+\begin{itemize}
+  \item \textbf{Couverture.} Chaque exigence a au moins un essai ou une inspection
+        (annexe~\ref{ann:tracabilite}). Les exigences d'interface sont vérifiées par
+        démonstration, sans mesure.
+  \item \textbf{Taille des échantillons.} Les essais de performance comptent 2 ou 3 répétitions,
+        avec un seul utilisateur et un seul iPhone. Les résultats montrent que les exigences
+        sont atteignables, pas qu'elles le sont dans tous les cas.
+  \item \textbf{Références.} La boucle de \req{REQ-DR-EXT-04} n'a pas été mesurée au sol : sa
+        longueur ($\ge 40$~m) vient de la distance estimée, dont l'erreur est inférieure à
+        2,5~\% sur 20~m. Elle n'a été parcourue que deux fois.
+  \item \textbf{Temps d'exécution.} Ce sont des maxima observés, pas des bornes garanties.
+  \item \textbf{Traçabilité des données.} Les captures et les journaux CSV sont conservés dans
+        le dépôt (\code{tests/evidence/}, \code{tests/data/}) ; un essai peut être rejoué.
+\end{itemize}
+
+% ===========================================================================
+\section{Écarts entre modèles et réalisation, limites}
+\label{sec:ecarts}
+
+\subsection{Écarts avec le sujet}
+
+\begin{itemize}
+  \item \textbf{Plateforme iOS au lieu d'Android}, avec l'accord de l'enseignant. Livrable :
+        code source exécuté dans Expo Go, sans fichier \code{.apk}.
+  \item \textbf{Boussole plutôt que gyroscope} pour le cap. La fusion avec le gyroscope a été
+        implémentée et évaluée, puis écartée (section~\ref{sec:cap}).
+  \item \textbf{Apple Plans plutôt que Google Maps}, pour éviter la clé et la facturation.
+\end{itemize}
+
+\subsection{Écarts entre le modèle AADL et le code}
+
+\paragraph{Trois threads, une seule fonction.} Dans le modèle, l'acquisition, la détection et
+le calcul de position sont trois threads. Dans l'application, ils s'exécutent dans la même
+fonction JavaScript : le callback de l'accéléromètre. React Native n'a qu'un seul fil
+d'exécution JavaScript, et les trois étapes sont si courtes (moins de 1,4~ms au total) qu'il
+n'y a aucun intérêt à les séparer. Le modèle les sépare pour montrer les rôles, les périodes et
+le flux de bout en bout. La borne de 1,4~ms attribuée à chaque thread est donc pessimiste.
+
+\paragraph{Deux corrections révélées par OSATE.} La première version du modèle n'avait jamais
+été vérifiée par un outil. L'analyse avec OSATE~2.20 a montré deux erreurs :
+\begin{itemize}
+  \item \code{Compute\_Execution\_Time} n'accepte que des valeurs entières :
+        \code{0.05 ms .. 1.4 ms} était refusé. La valeur s'écrit maintenant
+        \code{50 us .. 1400 us}.
+  \item Le thread \code{Dead\_Reckoning} avait une échéance de 320~ms. L'analyse de latence
+        donnait alors $20 + 320 + 100 = 440$~ms, au-delà des 250~ms exigés. Or 320~ms est
+        l'écart minimal entre deux pas (sa \emph{période}), pas son délai de réponse : dans le
+        code, la position est calculée dans le même callback que la détection, avant
+        l'échantillon suivant. L'échéance a donc été ramenée à 20~ms, ce qui donne 140~ms.
+\end{itemize}
+C'est un bon exemple de l'intérêt de l'outil : une incohérence entre le modèle et le code a été
+détectée par l'analyse, puis corrigée dans le modèle.
+
+\paragraph{Mises à jour pour suivre le code livré.}
+\begin{itemize}
+  \item Un dispositif \code{Diagnostic\_Sensors} représente les capteurs ajoutés pour le
+        journal (gyroscope, gravité, magnétomètre brut). Leurs valeurs ne servent pas au calcul
+        de la position.
+  \item Un port \code{Mode\_In} représente le choix du fond (Apple Plans, canevas, plan PG1),
+        qui change la conversion du cap.
+  \item Les temps d'exécution sont ceux mesurés le 27 novembre, avant l'ajout des colonnes de
+        diagnostic dans le journal ; ils n'ont pas été mesurés à nouveau.
+\end{itemize}
+
+\subsection{Limites}
+
+\begin{itemize}
+  \item \textbf{Un utilisateur, un téléphone.} Les paramètres $A$ et $B$ du modèle de longueur
+        n'ont pas été ajustés sur des données ; seul $k$ est calibré. La pente $B$ pourrait être
+        sous-estimée : à allure rapide, la longueur estimée augmente peu.
+  \item \textbf{Cap magnétique en intérieur.} La boussole peut être perturbée par la structure
+        du bâtiment ; sur une ligne droite de 20~m, nous avons observé jusqu'à 5~m d'écart
+        latéral. La dérive latérale commune aux configurations A--E
+        (figure~\ref{fig:comparaison}) va dans le même sens.
+  \item \textbf{Tenue du téléphone.} Les performances supposent un téléphone tenu devant soi,
+        dans l'axe de la marche (\req{REQ-DR-EXT-08}). Un téléphone dans la poche ou balancé
+        à la main n'a pas été étudié.
+  \item \textbf{Plan.} Le plan d'évacuation et le cadastre sont schématiques, à environ 1~m près.
+  \item \textbf{Démarrage.} Le premier pas peut être compté deux fois (pics espacés de plus de
+        320~ms).
+\end{itemize}
+
+% ===========================================================================
+\section*{Conclusion et perspectives}
+\addcontentsline{toc}{section}{Conclusion et perspectives}
+
+Nous avons réalisé une application iOS de navigation piétonne à l'estime, sans GPS, qui
+satisfait toutes les exigences finales lors de la validation : écart de 2 pas au plus sur
+100 pas, moins de 0,5~m d'erreur sur 20~m, moins de 1,3~m de fermeture sur des boucles de plus
+de 40~m, et un délai d'affichage de 77~ms au plus.
+
+Le travail en binôme sur deux prototypes parallèles a été utile. Les deux études ont conduit à la
+même conclusion sur la longueur du pas (le modèle fondé sur la cadence est meilleur qu'un pas
+fixe), et ont montré les limites du lissage du cap dans les virages. La comparaison sur des
+données communes a permis de choisir la solution finale sur des faits.
+
+La démarche du cours a aussi montré son intérêt concret. Les essais intermédiaires ont fait
+évoluer les exigences (parcours fermé avec virages, distance de référence plus longue).
+L'analyse du modèle AADL avec OSATE a détecté une incohérence entre le modèle et le code.
+
+\paragraph{Perspectives.}
+\begin{itemize}
+  \item corriger le cap avec la géométrie du bâtiment (les couloirs sont droits) ;
+  \item reprendre la fusion avec le gyroscope, avec une meilleure estimation du biais et de la
+        verticale ;
+  \item ajuster $A$ et $B$ sur plusieurs utilisateurs et plusieurs allures ;
+  \item recaler la position sur des points connus du plan (portes, escaliers).
+\end{itemize}
+
+% ===========================================================================
+\begin{thebibliography}{9}
+\bibitem{vezocnik2019} M.~Vezočnik et M.~B.~Jurič, « Average Step Length Estimation Models'
+  Evaluation Using Inertial Sensors: A Review », \emph{IEEE Sensors Journal}, vol.~19, n\textsuperscript{o}\,2, 2019.
+\bibitem{expo} Expo, documentation du SDK~58 : \url{https://docs.expo.dev/versions/v58.0.0/}.
+\bibitem{osate} OSATE~2, \emph{Open Source AADL Tool Environment}, Carnegie Mellon University : \url{https://osate.org}.
+\bibitem{osm} Données cartographiques © contributeurs OpenStreetMap, licence ODbL.
+\end{thebibliography}
+
+% ===========================================================================
+\appendix
+\section{Annexes}
+
+\subsection{Organisation du code source}
+
+{\footnotesize\noindent
+\begin{tabularx}{\textwidth}{@{}lL@{}}
+\toprule
+\textbf{Fichier} & \textbf{Contenu} \\
+\midrule
+\code{src/pdr/config.js} & tous les paramètres réglables (période, seuils, modèle de longueur, cap) \\
+\code{src/pdr/stepDetector.js} & traitement du signal, détecteurs V1 et V2 \\
+\code{src/pdr/stepLength.js} & modèle de longueur $L = k(A + Bf)$ et calibration de $k$ \\
+\code{src/pdr/heading.js} & lissage du cap, historique, $\theta_0$, fusion gyroscope (désactivée) \\
+\code{src/pdr/deadReckoning.js} & position (éq.~\ref{eq:dr}) et tracé borné \\
+\code{src/app/index.tsx} & écran principal : capteurs, orchestration, mesures \\
+\code{src/map/} & Apple Plans, plan PG1 vectoriel, canevas vierge \\
+\code{src/ui/} & feuille de réglages et composants d'interface \\
+\code{src/log/} & journal CSV de la session et partage \\
+\code{tests/unit/} & tests unitaires (\code{npm test}) \\
+\code{tests/} & protocole, comptes rendus d'essais, captures et journaux \\
+\code{docs/modeling/} & diagramme de séquence, modèle AADL, figures OSATE \\
+\code{docs/wcet.md} & analyse temporelle détaillée \\
+\bottomrule
+\end{tabularx}
+}
+
+\subsection{Lancer l'application}
+
+\begin{enumerate}
+  \item Installer Node.js, puis, dans le dossier du projet : \code{npm install}.
+  \item Lancer le serveur : \code{npx expo start}.
+  \item Sur l'iPhone, installer Expo Go, puis scanner le QR code affiché (téléphone et
+        ordinateur sur le même réseau).
+  \item Autoriser l'accès au mouvement et à la boussole. iOS demande l'autorisation de
+        localisation car la boussole en dépend ; l'application ne lit jamais la position.
+\end{enumerate}
+Commandes de vérification : \code{npm test} (tests unitaires), \code{npm run wcet} (mesure A),
+\code{npm run replay} (rejouer un journal CSV).
+
+\noindent Dépôt du code : \url{https://github.com/wgfy0425-sommet/MI12-Projet}.
+
+\subsection{Matrice de traçabilité}
+\label{ann:tracabilite}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.9cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
+\toprule
+\textbf{Exigence} & \textbf{Réalisation} & \textbf{Vérification} \\
+\midrule
+\endhead
+\req{REQ-FCT-01} & \code{Accelerometer} (\code{expo-sensors}), \code{index.tsx} & fréquence mesurée ; journal CSV \\
+\req{REQ-FCT-02} & \code{watchHeadingAsync} (\code{expo-location}) & fréquence du cap affichée ; journal CSV \\
+\req{REQ-FCT-03} & \code{stepDetector.js} (V1, V2) & tests unitaires ; \req{REQ-EXT-02} \\
+\req{REQ-FCT-04} & compteur de pas V2 & \req{REQ-EXT-02} \\
+\req{REQ-FCT-05} & toucher sur le plan / la carte (\code{src/map/}) & démonstration \\
+\req{REQ-FCT-06} & \code{stepLength.js}, bouton « Calibrer » & tests unitaires ; calibration ; \req{REQ-DR-EXT-03} \\
+\req{REQ-FCT-07} & \code{heading.js} (lissage, historique, $\theta_0$) & tests unitaires ; \req{REQ-DR-EXT-04} \\
+\req{REQ-FCT-08} & \code{deadReckoning.js} & tests unitaires ; \req{REQ-DR-EXT-03/04} \\
+\req{REQ-FCT-09} & boutons Démarrer / Arrêter & démonstration \\
+\req{REQ-FCT-10--12} & écran principal, \code{src/map/} & démonstration \\
+\req{REQ-FCT-13} & bouton de remise à zéro & démonstration \\
+\req{REQ-EXT-01} & période demandée 20~ms ; fréquence par horodatage & essai au repos et en marche \\
+\req{REQ-EXT-02} & détecteur V2 & 100 pas $\times 3$ \\
+\req{REQ-DR-EXT-03} & longueur adaptative + calibration & 20~m $\times 3$ \\
+\req{REQ-DR-EXT-04} & chaîne complète & boucle $> 40$~m $\times 2$ \\
+\req{REQ-DR-EXT-06} & affichage immédiat à chaque pas & délai mesuré ; analyse AADL \\
+\req{REQ-DR-EXT-07} & aucun appel de position & inspection du code \\
+\req{REQ-DR-EXT-08} & condition d'essai & protocole \\
+\req{REQ-DR-EXT-09} & iPhone, Expo Go & tous les essais \\
+\req{REQ-DR-EXT-10} & calcul dans l'application & inspection du code \\
+\req{REQ-DR-EXT-11} & seuil et fenêtre du détecteur & immobile 30~s ; test unitaire \\
+\bottomrule
+\end{longtable}
+}
+
+\end{document}
