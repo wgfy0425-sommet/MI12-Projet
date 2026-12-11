@@ -140,7 +140,7 @@ Compass (watchHeadingAsync) ─► HeadingFilter(α=0,2) ─► 航向 θk
 | `docs/modeling/MI12_PRJ_DEAD_RECKONING.reqw` | 需求原始版（2026-10-11，19 条） | 保留作对照 |
 | `docs/modeling/MI12_PRJ_DEAD_RECKONING_v2.reqw` | 需求 V2（23 条 + §0 词典），由 `scripts/build-reqw-v2.mjs` 生成 | 待 ReqView 核对 |
 | `docs/modeling/MI12_PDR_sequence.mmd` | UML 时序图（Mermaid 源） | 待 mermaid.live 预览 |
-| `docs/modeling/MI12_PDR.aadl` | AADL 模型：4 线程、进程、系统、绑定，`Compute_Execution_Time = 0.05 ms .. 1.4 ms`（iPhone 实测，11-27）；12-11 补充诊断传感器 device 与地图模式端口 | **未经 OSATE 校验** |
+| `docs/modeling/MI12_PDR.aadl` | AADL 模型：4 线程、进程、系统、绑定，`Compute_Execution_Time = 50 us .. 1400 us`（iPhone 实测，11-27）；12-11 补充诊断传感器 device 与地图模式端口 | 已用 OSATE 2.20 校验（12-11）：0 错误，延迟 140 ms / 82.8 ms ≤ 250 ms |
 | `docs/wcet.md` | WCET 测量方法、结果表、局限 | 完成 |
 | `docs/context.md` | 项目完整上下文（需求、算法、决策、待办） | 持续维护 |
 

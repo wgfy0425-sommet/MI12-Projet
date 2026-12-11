@@ -98,6 +98,11 @@ de calcul. C'est volontairement pessimiste : en réalité les trois threads se p
 Même en additionnant les trois threads de calcul (4,2 ms), on reste **bien en dessous de
 20 ms**. Pour l'affichage, la borne de 80 ms vient du délai max mesuré (77 ms).
 
+Dans le fichier AADL, 0,05 ms .. 1,4 ms s'écrit `50 us .. 1400 us` (la propriété n'accepte que
+des entiers). L'analyse de latence d'OSATE 2.20 avec ces valeurs donne 82,8 ms pour le flux
+pas → affichage (140 ms si l'on prend les Deadline), sous la limite de 250 ms
+(voir `modeling/README.md`).
+
 ## 6. Limites
 
 - Ce sont des **maxima observés**, pas des bornes garanties.

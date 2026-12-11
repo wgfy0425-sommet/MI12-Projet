@@ -17,7 +17,8 @@
 --   * les temps d'exécution restent ceux mesurés le 2026-11-27 (docs/wcet.md), avant l'ajout
 --     des colonnes de diagnostic du journal (2026-12-04) ; non remesurés.
 --
--- Pas encore vérifié dans OSATE (aucun outil AADL sur la machine de rédaction).
+-- Vérifié avec OSATE 2.20 le 2026-12-11 : 0 erreur ; latence du flux pas_vers_affichage
+-- 140 ms (pire cas = Deadline) ou 82,8 ms (pire cas = temps d'exécution), limite 250 ms.
 -- ============================================================================
 
 package MI12_PDR
@@ -127,7 +128,7 @@ public
     Dispatch_Protocol => Periodic;
     Period => 20 ms;
     Deadline => 20 ms;
-    Compute_Execution_Time => 0.05 ms .. 1.4 ms;
+    Compute_Execution_Time => 50 us .. 1400 us;   -- 0,05 ms .. 1,4 ms
     Priority => 40;
   end Acquisition_Thread;
 
@@ -143,7 +144,7 @@ public
     Dispatch_Protocol => Periodic;
     Period => 20 ms;
     Deadline => 20 ms;
-    Compute_Execution_Time => 0.05 ms .. 1.4 ms;
+    Compute_Execution_Time => 50 us .. 1400 us;   -- 0,05 ms .. 1,4 ms
     Priority => 35;
   end Step_Detection_Thread;
 
@@ -154,6 +155,9 @@ public
   --   canevas vierge : cap - θ0 (haut = direction du regard à l'initialisation) ;
   --   plan PG1       : cap - orientation magnétique du haut du plan.
   -- Déclenché par un pas ; deux pas sont séparés d'au moins 320 ms (Period = écart minimal).
+  -- Deadline = 20 ms : dans l'application, la position est calculée dans le même callback
+  -- que la détection, donc avant l'échantillon suivant. (Avec Deadline = 320 ms, l'analyse
+  -- de latence d'OSATE donnait 20 + 320 + 100 = 440 ms > 250 ms : corrigé le 2026-12-11.)
   thread Dead_Reckoning_Thread
   features
     Step_In: in event data port Step_Event;
@@ -166,8 +170,8 @@ public
   properties
     Dispatch_Protocol => Sporadic;
     Period => 320 ms;
-    Deadline => 320 ms;
-    Compute_Execution_Time => 0.05 ms .. 1.4 ms;
+    Deadline => 20 ms;
+    Compute_Execution_Time => 50 us .. 1400 us;   -- 0,05 ms .. 1,4 ms
     Priority => 30;
   end Dead_Reckoning_Thread;
 
