@@ -6,7 +6,7 @@
 | `MI12_PRJ_DEAD_RECKONING.reqw` | Exigences V1 (ReqView, 2026-10-11, 19 exigences) | historique |
 | `MI12_PRJ_DEAD_RECKONING_v2.reqw` | Brouillon intermédiaire (anciens identifiants ACQ / STEP / POS / TIME) | **abandonné**, remplacé par le .docx |
 | `MI12_PDR_sequence.mmd` | Diagramme de séquence UML (Mermaid) | à jour (2026-11-27) |
-| `MI12_PDR.aadl` | Architecture AADL : threads, périodes, temps d'exécution, flux de bout en bout | à jour (2026-11-27), pas vérifié dans OSATE |
+| `MI12_PDR.aadl` | Architecture AADL : threads, périodes, temps d'exécution, flux de bout en bout | à jour (2026-12-11), pas vérifié dans OSATE |
 
 ## Diagramme de séquence
 
@@ -28,6 +28,14 @@ Aperçu : coller le contenu du fichier sur https://mermaid.live.
   (REQ-DR-EXT-06 ; mesuré : 77 ms).
 - Dans l'application, ces trois calculs tournent dans la même fonction JavaScript ; le modèle
   les sépare pour montrer les rôles.
+- Mise à jour du 2026-12-11 :
+  - device `Diagnostic_Sensors` (DeviceMotion + magnétomètre brut), relié à
+    `Acquisition_Thread` : ses valeurs vont seulement dans le journal, pas dans le calcul de
+    la position ;
+  - port `Mode_In` sur `Dead_Reckoning_Thread` (depuis l'écran tactile) : le mode d'affichage
+    (carte du monde / canevas vierge / plan PG1) change la conversion du cap ;
+  - les temps d'exécution sont ceux du 2026-11-27 ; ils n'ont pas été remesurés après l'ajout
+    des colonnes de diagnostic du journal (2026-12-04).
 
 ## Points à vérifier dans OSATE
 
