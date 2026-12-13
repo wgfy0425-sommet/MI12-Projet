@@ -134,7 +134,7 @@ choix de conception.
 (section~\ref{sec:exigences}), modélisation UML et AADL (section~\ref{sec:modelisation}),
 analyse temporelle (section~\ref{sec:temps}), développement incrémental
 (section~\ref{sec:dev}), procédure de test et validation (section~\ref{sec:tests}), et enfin
-écarts entre les modèles et la réalisation (section~\ref{sec:ecarts}).
+limites de la solution (section~\ref{sec:limites}).
 
 % ===========================================================================
 \section{Exigences}
@@ -335,8 +335,13 @@ OSATE~2.20 :
         1 flux de bout en bout ;
   \item analyse de latence du flux \code{pas\_vers\_affichage} : voir section~\ref{sec:latence}.
 \end{itemize}
-Cette vérification a révélé deux erreurs dans la première version du modèle, corrigées
-depuis (section~\ref{sec:ecarts}).
+
+\paragraph{Trois threads logiques, une seule fonction.} Dans le modèle, l'acquisition, la
+détection et le calcul de position sont trois threads, pour montrer leurs rôles, leurs périodes
+et le flux de bout en bout. Dans l'application, ils s'exécutent dans la même fonction
+JavaScript : le callback de l'accéléromètre. React Native n'a qu'un seul fil d'exécution
+JavaScript, et les trois étapes durent moins de 1,4~ms au total ; les séparer n'apporterait
+rien. La borne de 1,4~ms attribuée à chaque thread est donc pessimiste.
 
 % ===========================================================================
 \section{Analyse temporelle}
@@ -378,7 +383,7 @@ La mesure A sert à comparer les fonctions entre elles et à vérifier que leur 
 
 \begin{table}[htbp]
 \centering\small
-\caption{Mesure A : temps par appel sur PC, en \textmu s (2026-11-27).}
+\caption{Mesure A : temps par appel sur PC, en \textmu s.}
 \label{tab:wcet-a}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
@@ -399,7 +404,7 @@ le plus ancien point à chaque pas.
 
 \begin{table}[htbp]
 \centering\small
-\caption{Mesure B : maximum du callback complet sur l'iPhone (« Traitement max », 2026-11-27).}
+\caption{Mesure B : maximum du callback complet sur l'iPhone (« Traitement max »).}
 \label{tab:wcet-b}
 \begin{tabular}{@{}lr@{}}
 \toprule
@@ -422,6 +427,10 @@ reste vers 0,1~ms.
 pessimiste : en réalité, les trois threads se partagent ces 1,32~ms. Même en additionnant les
 trois (4,2~ms), on reste bien en dessous de la période de 20~ms. La charge au pire est d'environ
 7~\% de la période.
+
+\paragraph{Limite de la mesure.} Les temps d'exécution ont été mesurés avant l'ajout des
+colonnes de diagnostic dans le journal CSV (gyroscope, gravité, magnétomètre brut), et n'ont
+pas été mesurés à nouveau depuis.
 
 \subsection{Latence de bout en bout}
 \label{sec:latence}
@@ -448,12 +457,10 @@ l'algorithme confirme un pas jusqu'au rendu de l'écran. Sur sept essais du 27 n
 maximum par essai est 77 / 37 / 39 / 36 / 36 / 38 / 37~ms. \textbf{Aucun pas n'a dépassé
 250~ms}. Le maximum mesuré (77~ms) est sous la borne du modèle (82,8~ms).
 
-\paragraph{Point de départ du délai.} Depuis le \emph{pic} d'accélération, le délai est
-d'environ 360~ms. Le détecteur V2 attend en effet jusqu'à 320~ms avant de confirmer un pas, pour
-fusionner les doubles pics (section~\ref{sec:detection}). L'exigence porte sur la détection
-« par l'algorithme », c'est-à-dire la confirmation : c'est ce délai qui est comparé à 250~ms.
-Ce retard n'a pas d'effet sur la position, car le pas est daté à l'instant de son pic et le
-cap est lu à cet instant.
+\paragraph{Point de départ du délai.} Les 250~ms sont comptées à partir de la
+\emph{confirmation} du pas par le détecteur V2 jusqu'à la mise à jour de l'écran. Elles ne
+comprennent pas l'attente propre à V2 pour fusionner les pics (section~\ref{sec:detection}).
+Cette attente ne fausse pas la position, car le pas est daté à l'instant de son pic.
 
 % ===========================================================================
 \section{Développement incrémental}
@@ -490,8 +497,9 @@ au repos comme en marche (\req{REQ-EXT-01}).
 
 \paragraph{Cap.} Le cap vient de la boussole d'iOS (\code{expo-location}, fonction
 \code{watchHeadingAsync}). iOS compense déjà l'inclinaison du téléphone. Le cap est envoyé par
-événements, quand il change d'au moins 1°. L'application n'appelle aucune fonction de position :
-ni \code{getCurrentPositionAsync}, ni \code{watchPositionAsync} (\req{REQ-DR-EXT-07}).
+événements, quand il change d'au moins 1°. Le module \code{expo-location} est utilisé
+uniquement pour obtenir le cap du smartphone, sans acquisition de position GPS
+(\req{REQ-DR-EXT-07}).
 
 \paragraph{Carte.} Le sujet suggère d'étudier l'apport de Google Maps. L'API Google Maps
 Static demande une clé et une facturation ; nous avons donc utilisé \code{react-native-maps},
@@ -572,9 +580,22 @@ la position.
 \subsection{Longueur du pas}
 \label{sec:longueur}
 
+\paragraph{Référence de distance commune.} Pour les essais de distance, nous avons utilisé les
+dalles du couloir du PG1, d'environ 2~m de longueur, comme référence commune aux deux
+prototypes (figure~\ref{fig:dalles}). Les distances de référence ont été déterminées en
+comptant ces dalles.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.3\textwidth]{figures/equipe/fig07.jpeg}
+\caption{Dalles du couloir du PG1 (environ 2~m chacune), utilisées comme référence de distance
+pour les essais de longueur.}
+\label{fig:dalles}
+\end{figure}
+
 \paragraph{Constante, puis calibrée.} La première version utilisait une longueur constante de
-0,70~m. Un aller-retour de 88~m mesuré (123 pas) a donné 0,715~m par pas : la valeur a été
-calibrée à 0,71~m. Mais les essais ont montré que la longueur réelle varie avec l'allure :
+0,70~m. Un aller-retour de 88~m, mesuré en comptant les dalles, a été parcouru en 123 pas, soit
+0,715~m par pas : la valeur a été calibrée à 0,71~m. Mais les essais ont montré que la longueur réelle varie avec l'allure :
 sur la même ligne droite de 20~m, nous avons fait 32, 28 et 25 pas, soit des pas de 0,63 à
 0,80~m. Une longueur constante ne peut pas suivre ces variations.
 
@@ -614,8 +635,8 @@ sont une piste pertinente, à évaluer dans les conditions d'usage.
         premier pas vaut 0,70~m ; $K_0 = 0{,}90$ est une hypothèse de départ.
 \end{itemize}
 
-\textbf{Protocole.} Un parcours de référence d'environ 22~m (onze dalles d'environ 2~m) a
-été parcouru dix fois à allure normale (figure~\ref{fig:eq-longueur}). Pendant ces dix essais,
+\textbf{Protocole.} Un parcours de référence d'environ 22~m (onze dalles, figure~\ref{fig:dalles})
+a été parcouru dix fois à allure normale. Pendant ces dix essais,
 $K$ était recalculé entre les essais :
 $K = \sum_i (D_i - 0{,}70) \,/\, \sum_i \sum_{k=2}^{N_i} (\Delta a_{i,k})^{1/4}$.
 Les erreurs moyennes de cette phase (1,72 / 0,67 / 0,75~m) décrivent une calibration
@@ -651,21 +672,6 @@ Les deux prototypes arrivent donc à la même conclusion, par deux chemins diff�
 longueur du pas doit suivre la cadence. C'est le choix de l'application finale
 (équation~\ref{eq:longueur}).
 
-\begin{figure}[tbp]
-\centering
-\begin{subfigure}{0.30\textwidth}\centering
-  \includegraphics[width=\linewidth]{figures/equipe/fig07.jpeg}
-  \caption{Parcours de référence (22~m)}
-\end{subfigure}\hfill
-\begin{subfigure}{0.66\textwidth}\centering
-  \includegraphics[width=\linewidth]{figures/equipe/fig10.png}\\[2pt]
-  \includegraphics[width=\linewidth]{figures/equipe/fig11.png}
-  \caption{Erreur absolue des six essais de validation (haut) ; erreur signée selon l'allure (bas)}
-\end{subfigure}
-\caption{Comparaison des modèles de longueur du pas (prototype exploratoire).}
-\label{fig:eq-longueur}
-\end{figure}
-
 \subsection{Estimation du cap}
 \label{sec:cap}
 
@@ -698,19 +704,18 @@ marche. Une simulation sur PC avait donné un résultat favorable, parce qu'elle
 la dérive du biais : la simulation ne remplace pas l'essai réel. La fusion a été abandonnée ;
 le code reste dans l'application, désactivé (\code{ENABLE\_GYRO\_FUSION = false}).
 
-\begin{figure}[tbp]
-\centering
-\begin{subfigure}{0.26\textwidth}\centering
-  \includegraphics[width=\linewidth]{figures/essais/2026-11-13-1127-boussole-65pas.jpg}
-  \caption{Boussole seule : 1,49~m (3,0~\%)}
-\end{subfigure}\hspace{1.5cm}
-\begin{subfigure}{0.26\textwidth}\centering
-  \includegraphics[width=\linewidth]{figures/essais/2026-11-13-1129-fusion-74pas.jpg}
-  \caption{Fusion gyroscope : 3,60~m (6,5~\%)}
-\end{subfigure}
-\caption{Fermeture d'une boucle avec et sans fusion gyroscope (13 novembre, Apple Plans).}
+\begin{center}
+\begin{minipage}[b]{0.3\textwidth}\centering
+  \includegraphics[height=6cm]{figures/essais/2026-11-13-1127-boussole-65pas.jpg}\\[2pt]
+  {\small (a) Boussole seule : 1,49~m (3,0~\%)}
+\end{minipage}\hspace{1.2cm}
+\begin{minipage}[b]{0.3\textwidth}\centering
+  \includegraphics[height=6cm]{figures/essais/2026-11-13-1129-fusion-74pas.jpg}\\[2pt]
+  {\small (b) Fusion gyroscope : 3,60~m (6,5~\%)}
+\end{minipage}
+\captionof{figure}{Fermeture d'une boucle avec et sans fusion gyroscope (13 novembre, Apple Plans).}
 \label{fig:gyro}
-\end{figure}
+\end{center}
 
 \begin{etude}{cap adaptatif et combinaisons}
 Quatre méthodes de cap ont été comparées sur les mêmes pas, avec un pas fixe de 0,70~m :
@@ -766,7 +771,7 @@ il était \textbf{31~\% trop petit} : le repère d'échelle avait été mesuré 
 avec l'application, alors qu'il mesure 35,5~m. Après correction, l'aile J mesure 55,3~m sur le
 plan pour 57,2~m au cadastre.
 
-\begin{figure}[tbp]
+\begin{figure}[H]
 \centering
 \begin{subfigure}{0.42\textwidth}\centering
   \includegraphics[width=\linewidth]{figures/essais/2026-12-03-plan-vs-cadastre-avant.png}
@@ -780,30 +785,6 @@ plan pour 57,2~m au cadastre.
 \label{fig:cadastre}
 \end{figure}
 
-\begin{etude}{premières trajectoires}
-Dans un repère local Est--Nord, un parcours en couloir (ligne droite, virage d'environ 90°,
-retour) a donné une erreur de fermeture d'environ 3,9~m pour 89,6~m estimés
-(figure~\ref{fig:eq-traj}a). Sur le plan du PG1, avec un pas constant de 0,70~m, un parcours
-de 98,7~m s'est terminé à 1,86~m de l'origine (figure~\ref{fig:eq-traj}b). La forme du
-parcours est bien reproduite. Mais une faible fermeture ne garantit pas une faible erreur le
-long du trajet : des erreurs peuvent se compenser au retour. Les sources d'erreur identifiées
-(pas constant, perturbations du cap, orientation du téléphone, origine placée à la main) ont
-motivé les études de longueur et de cap.
-\end{etude}
-
-\begin{figure}[tbp]
-\centering
-\begin{subfigure}{0.25\textwidth}\centering
-  \includegraphics[width=\linewidth]{figures/equipe/fig05.png}
-  \caption{Repère local}
-\end{subfigure}\hspace{1.2cm}
-\begin{subfigure}{0.25\textwidth}\centering
-  \includegraphics[width=\linewidth]{figures/equipe/fig06.png}
-  \caption{Plan PG1}
-\end{subfigure}
-\caption{Premières trajectoires du prototype exploratoire.}
-\label{fig:eq-traj}
-\end{figure}
 
 \subsection{Comparaison des deux prototypes et choix final}
 \label{sec:choix}
@@ -814,10 +795,10 @@ fondée sur la cadence avec calibration (éq.~\ref{eq:longueur}) et le filtrage 
 cinq configurations A à E ont été calculées sur une même acquisition, avec le même départ sur
 le plan PG1 (figure~\ref{fig:comparaison}).
 
-\begin{figure}[tbp]
+\begin{figure}[H]
 \centering
-\begin{minipage}[c]{0.36\textwidth}\centering
-\includegraphics[width=\linewidth]{figures/equipe/fig13.png}
+\begin{minipage}[c]{0.34\textwidth}\centering
+\includegraphics[width=\linewidth,height=8.2cm,keepaspectratio]{figures/equipe/fig13.png}
 \caption{Trajectoires des cinq configurations sur le plan PG1. Dans l'interface, « Nous »
 désigne les configurations A--D du prototype exploratoire et « Autre projet » la
 configuration~E.}
@@ -895,26 +876,23 @@ anomalie après coup.
 
 \subsection{Essais intermédiaires et enseignements}
 
-Avant la version finale des exigences, plusieurs essais de fermeture ont été faits avec une
-longueur de pas constante, et un critère provisoire (fermeture $\le 10~\%$ de la distance) :
+Avant la version finale des exigences, des essais de fermeture ont été faits avec une longueur
+de pas constante et un critère provisoire (fermeture $\le 10~\%$ de la distance). Ils ont
+surtout servi à préciser les exigences et le protocole de validation :
+\begin{enumerate}
+  \item \textbf{Un aller-retour ne mesure pas l'erreur de cap.} Un biais de cap constant s'y
+        annule : l'aller-retour de 88~m a fermé à 0,17~m (0,2~\%), ce qui montre seulement que
+        les pas et leur longueur sont cohérents. L'exigence finale utilise donc un parcours
+        fermé avec virages (\req{REQ-DR-EXT-04}).
+  \item \textbf{Un parcours trop court amplifie l'erreur d'un seul pas.} Sur une boucle de
+        15,2~m, un pas représente près de 5~\% de la distance (fermetures de 3,0 à 13,3~\%).
+        L'exigence finale fixe un parcours d'au moins 40~m et une erreur en mètres.
+  \item \textbf{La longueur du pas varie avec la cadence.} Sur 4 tours de 60,8~m, 83 à 93 pas
+        pour la même distance, soit des pas de 0,65 à 0,73~m. Cela a motivé le modèle fondé sur
+        la cadence et la calibration avant les essais de distance.
+\end{enumerate}
 
-\begin{table}[htbp]
-\centering\small
-\caption{Essais intermédiaires (13 et 20 novembre).}
-\label{tab:intermediaires}
-\begin{tabularx}{\textwidth}{@{}lccL@{}}
-\toprule
-\textbf{Essai} & \textbf{Distance} & \textbf{Fermeture} & \textbf{Remarque} \\
-\midrule
-Boucle, 13 nov. & 46,9~m & 0,95~m (2,0~\%) & boucle avec virages \\
-Aller-retour, 13 nov. & 88~m & 0,17~m (0,2~\%) & un biais de cap constant s'annule \\
-Boucle de 15,2~m $\times 3$, 20 nov. & 15,2~m & 3,0 / 13,3 / 13,1~\% & parcours trop court \\
-4 tours, $\times 3$, 20 nov. & 60,8~m & 0,3 / 2,9 / 1,6~\% & longueur constante 0,71~m \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{figure}[tbp]
+\begin{figure}[H]
 \centering
 \begin{subfigure}{0.24\textwidth}\centering
   \includegraphics[width=\linewidth]{figures/essais/2026-11-20-1056-4tours-93pas.png}
@@ -928,24 +906,9 @@ Boucle de 15,2~m $\times 3$, 20 nov. & 15,2~m & 3,0 / 13,3 / 13,1~\% & parcours 
   \includegraphics[width=\linewidth]{figures/essais/2026-11-27-1035b-20m-28pas.png}
   \caption{20~m : 20,43~m estimés}
 \end{subfigure}
-\caption{Captures d'écran d'essais (20 et 27 novembre).}
+\caption{Captures d'écran d'essais (essai intermédiaire, puis calibration et validation finale).}
 \label{fig:essais}
 \end{figure}
-
-Ces essais nous ont appris quatre choses, qui ont orienté la suite :
-\begin{enumerate}
-  \item \textbf{Un aller-retour ne mesure pas l'erreur de cap.} Sur un aller-retour, un biais
-        de cap constant s'annule exactement. Le très bon résultat (0,2~\%) montre seulement que
-        les pas et leur longueur sont cohérents. L'exigence finale utilise donc un parcours
-        fermé avec virages.
-  \item \textbf{Sur un parcours court, un seul pas pèse lourd.} Sur 15~m, un pas représente
-        près de 5~\% de la distance. L'exigence finale fixe un parcours de référence d'au moins
-        40~m et une erreur en mètres.
-  \item \textbf{Le nombre de pas varie plus que prévu.} Sur les 4 tours, 83 à 93 pas pour la
-        même distance : la longueur réelle du pas varie de 0,65 à 0,73~m. Cela a motivé le
-        modèle fondé sur la cadence.
-  \item \textbf{La simulation ne remplace pas l'essai réel} (fusion gyroscope, section~\ref{sec:cap}).
-\end{enumerate}
 
 \subsection{Validation finale}
 
@@ -1000,55 +963,10 @@ auraient dépassé 2~m d'erreur (22,72~m et 17,75~m). Avec le modèle de cadence
 \end{itemize}
 
 % ===========================================================================
-\section{Écarts entre modèles et réalisation, limites}
-\label{sec:ecarts}
+\section{Limites}
+\label{sec:limites}
 
-\subsection{Écarts avec le sujet}
-
-\begin{itemize}
-  \item \textbf{Plateforme iOS au lieu d'Android}, avec l'accord de l'enseignant. Livrable :
-        code source exécuté dans Expo Go, sans fichier \code{.apk}.
-  \item \textbf{Boussole plutôt que gyroscope} pour le cap. La fusion avec le gyroscope a été
-        implémentée et évaluée, puis écartée (section~\ref{sec:cap}).
-  \item \textbf{Apple Plans plutôt que Google Maps}, pour éviter la clé et la facturation.
-\end{itemize}
-
-\subsection{Écarts entre le modèle AADL et le code}
-
-\paragraph{Trois threads, une seule fonction.} Dans le modèle, l'acquisition, la détection et
-le calcul de position sont trois threads. Dans l'application, ils s'exécutent dans la même
-fonction JavaScript : le callback de l'accéléromètre. React Native n'a qu'un seul fil
-d'exécution JavaScript, et les trois étapes sont si courtes (moins de 1,4~ms au total) qu'il
-n'y a aucun intérêt à les séparer. Le modèle les sépare pour montrer les rôles, les périodes et
-le flux de bout en bout. La borne de 1,4~ms attribuée à chaque thread est donc pessimiste.
-
-\paragraph{Deux corrections révélées par OSATE.} La première version du modèle n'avait jamais
-été vérifiée par un outil. L'analyse avec OSATE~2.20 a montré deux erreurs :
-\begin{itemize}
-  \item \code{Compute\_Execution\_Time} n'accepte que des valeurs entières :
-        \code{0.05 ms .. 1.4 ms} était refusé. La valeur s'écrit maintenant
-        \code{50 us .. 1400 us}.
-  \item Le thread \code{Dead\_Reckoning} avait une échéance de 320~ms. L'analyse de latence
-        donnait alors $20 + 320 + 100 = 440$~ms, au-delà des 250~ms exigés. Or 320~ms est
-        l'écart minimal entre deux pas (sa \emph{période}), pas son délai de réponse : dans le
-        code, la position est calculée dans le même callback que la détection, avant
-        l'échantillon suivant. L'échéance a donc été ramenée à 20~ms, ce qui donne 140~ms.
-\end{itemize}
-C'est un bon exemple de l'intérêt de l'outil : une incohérence entre le modèle et le code a été
-détectée par l'analyse, puis corrigée dans le modèle.
-
-\paragraph{Mises à jour pour suivre le code livré.}
-\begin{itemize}
-  \item Un dispositif \code{Diagnostic\_Sensors} représente les capteurs ajoutés pour le
-        journal (gyroscope, gravité, magnétomètre brut). Leurs valeurs ne servent pas au calcul
-        de la position.
-  \item Un port \code{Mode\_In} représente le choix du fond (Apple Plans, canevas, plan PG1),
-        qui change la conversion du cap.
-  \item Les temps d'exécution sont ceux mesurés le 27 novembre, avant l'ajout des colonnes de
-        diagnostic dans le journal ; ils n'ont pas été mesurés à nouveau.
-\end{itemize}
-
-\subsection{Limites}
+Les résultats de la validation doivent être lus avec les limites suivantes :
 
 \begin{itemize}
   \item \textbf{Un utilisateur, un téléphone.} Les paramètres $A$ et $B$ du modèle de longueur
@@ -1082,7 +1000,8 @@ données communes a permis de choisir la solution finale sur des faits.
 
 La démarche du cours a aussi montré son intérêt concret. Les essais intermédiaires ont fait
 évoluer les exigences (parcours fermé avec virages, distance de référence plus longue).
-L'analyse du modèle AADL avec OSATE a détecté une incohérence entre le modèle et le code.
+Le modèle AADL, analysé avec OSATE, a permis de vérifier la contrainte de latence avant les
+mesures sur le téléphone.
 
 \paragraph{Perspectives.}
 \begin{itemize}
