@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MI12 — Localisation par Dead Reckoning — Soutenance</title>
+<style>
+:root{
+  --y:#FFD500; --y2:#fff4b8; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e3e8;
+  --bg:#fbfbf8; --card:#ffffff; --blue:#2f6fde; --ok:#16935a; --bad:#d4483f; --gris:#706F6F;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0e0e10;overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:var(--ink);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;background:var(--bg);overflow:hidden;
+  transform-origin:center center;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.slide{position:absolute;inset:0;padding:58px 80px 60px;opacity:0;visibility:hidden;transform:translateX(30px);
+  transition:opacity .5s ease,transform .6s var(--ease),visibility 0s linear .6s}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease .08s,transform .7s var(--ease) .08s}
+.slide.past{transform:translateX(-30px)}
+.r{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .8s var(--ease)}
+.slide.active .r{opacity:1;transform:none;transition-delay:calc(var(--d,0) * 110ms + 250ms)}
+.kicker{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.kicker::before{content:"";width:28px;height:4px;background:var(--y);border-radius:2px}
+h1{font-size:54px;line-height:1.08;margin:0;font-weight:700;letter-spacing:-.02em}
+h2{font-size:36px;line-height:1.15;margin:0 0 26px;font-weight:700;letter-spacing:-.015em}
+h3{font-size:17px;margin:0 0 10px;font-weight:650;color:var(--ink)}
+p,li{font-size:18px;line-height:1.5}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.mono{font-family:ui-monospace,"SF Mono",Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.row{display:flex;gap:28px}
+.col{display:flex;flex-direction:column;gap:16px}
+.hl{background:linear-gradient(transparent 58%,var(--y2) 58%);padding:0 2px}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;background:#f0f0f3;color:var(--mute)}
+.btn{font:inherit;font-size:15px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer;
+  transition:background .2s,border-color .2s,transform .1s}
+.btn:hover{border-color:#c8c8d0}
+.btn:active{transform:scale(.97)}
+.btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.y{background:var(--y);border-color:var(--y);font-weight:600}
+input[type=range]{width:100%;accent-color:#1d1d1f}
+.formula{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:26px}
+.big{font-size:44px;font-weight:700;letter-spacing:-.02em}
+
+/* UI */
+#bar{position:absolute;left:0;bottom:0;height:3px;background:var(--y);transition:width .6s var(--ease);z-index:5}
+#count{position:absolute;right:26px;bottom:16px;font-size:13px;color:var(--mute);z-index:5;font-variant-numeric:tabular-nums}
+#timer{position:absolute;left:26px;bottom:16px;font-size:13px;color:var(--mute);z-index:5;font-variant-numeric:tabular-nums;cursor:pointer}
+#timer.warn{color:#c98a00}#timer.over{color:var(--bad)}
+#speaker{position:absolute;right:28px;top:24px;z-index:5;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);transition:opacity .4s}
+#speaker i{width:9px;height:9px;border-radius:50%;background:var(--c,#999)}
+#speaker b{color:var(--ink);font-weight:600}
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:34vh;overflow:auto;background:rgba(20,20,22,.94);color:#eee;
+  padding:16px 28px 20px;font-size:17px;line-height:1.55;transform:translateY(100%);transition:transform .35s var(--ease);z-index:20}
+#notes.show{transform:none}
+#notes b{color:var(--y)}
+#help{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;color:#777;font-size:12px;z-index:21;transition:opacity 1s}
+
+/* Slide 1 */
+.title-band{position:absolute;left:0;top:0;bottom:0;width:18px;background:var(--y)}
+#deco path{stroke-dasharray:1400;stroke-dashoffset:1400}
+.slide.active #deco path{animation:draw 3.2s var(--ease) .5s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* PDR demo */
+#pdr svg{background:#fff;border:1px solid var(--line);border-radius:14px}
+.compass{width:74px;height:74px;border-radius:50%;border:1.5px solid var(--line);position:relative;background:#fff;flex:none}
+.compass i{position:absolute;left:50%;top:8px;width:2px;height:29px;background:var(--bad);transform-origin:50% 29px;margin-left:-1px;transition:transform .25s var(--ease)}
+.compass span{position:absolute;top:-2px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--mute)}
+
+/* Architecture */
+#arch{position:relative;width:1120px;height:330px}
+#arch .node{position:absolute;width:176px;height:82px;border-radius:12px;border:1.5px solid #d6d6dc;background:#fff;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;
+  transition:border-color .25s,box-shadow .25s,transform .25s;font-size:16px;font-weight:600;padding:6px}
+#arch .node small{font-weight:400;color:var(--mute);font-size:13px;margin-top:3px}
+#arch .node.sensor{background:#fff9d6;border-color:#f1dc6a}
+#arch .node:hover{transform:translateY(-2px)}
+#arch .node.sel{border-color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.08)}
+#arch .node.flash{box-shadow:0 0 0 6px rgba(255,213,0,.55)}
+#arch svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
+#archInfo{min-height:96px}
+.layers{display:flex;gap:10px;margin-top:6px}
+.layers div{flex:1;border-radius:10px;padding:10px 12px;font-size:14px;background:#f3f3f5}
+.layers b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin-bottom:2px}
+
+/* Bars */
+.track{position:relative;height:30px;background:#f0f0f3;border-radius:8px;overflow:hidden}
+.fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:8px;transition:width 1.3s var(--ease)}
+.slide.active .fill{width:var(--w)}
+.bl{display:flex;justify-content:space-between;font-size:15px;margin:12px 0 5px}
+.limit{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
+
+table.t{border-collapse:collapse;width:100%;font-size:15px}
+table.t th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.t td{padding:8px;border-bottom:1px solid #f0f0f2}
+
+/* Validation */
+.vrow{display:grid;grid-template-columns:250px 120px 1fr 200px 30px;align-items:center;gap:16px;padding:11px 0;border-bottom:1px solid #eeeef1}
+.vrow .track{height:12px}
+.check{width:24px;height:24px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;font-size:14px;transform:scale(0);transition:transform .5s var(--ease)}
+.slide.active .check{transform:scale(1);transition-delay:calc(var(--d,0) * 110ms + 900ms)}
+
+.demo{display:inline-flex;align-items:center;gap:14px;background:var(--ink);color:#fff;border-radius:16px;padding:20px 30px;font-size:30px;font-weight:700}
+.demo i{width:14px;height:14px;border-radius:50%;background:var(--y);box-shadow:0 0 0 0 rgba(255,213,0,.7);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 16px rgba(255,213,0,0)}100%{box-shadow:0 0 0 0 rgba(255,213,0,0)}}
+</style>
+</head>
+<body>
+<div id="help">← → naviguer · N notes · F plein écran · T chrono</div>
+<div id="stage">
+
+<!-- 1 ─────────────────────────── Titre -->
+<section class="slide" data-t="14" data-speaker="Yu Zhao" data-notes="&lt;b>Yu Zhao&lt;/b> · Bonjour à tous. Nous sommes Yu Zhao et Mingrun Li. Notre projet est une application iPhone qui suit un piéton à l'intérieur d'un bâtiment, sans GPS. Nous présentons l'idée et l'architecture, puis la démonstration.">
+  <div class="title-band"></div>
+  <img src="assets/logo-utc.png" alt="UTC" class="r" style="height:62px;--d:0">
+  <div style="margin-top:110px;max-width:690px">
+    <div class="kicker r" style="--d:1">UV MI12 — Mini-projet nº 1 — Soutenance</div>
+    <h1 class="r" style="--d:2">Localisation en intérieur<br>par <span class="hl">Dead Reckoning</span></h1>
+    <p class="r mute" style="--d:3;font-size:22px;margin-top:18px">Application iOS de navigation piétonne à l'estime</p>
+    <p class="r" style="--d:4;font-size:20px;margin-top:70px"><b>Mingrun Li</b> &nbsp;&amp;&nbsp; <b>Yu Zhao</b><br><span class="mute small">Université de Technologie de Compiègne — décembre 2026</span></p>
+  </div>
+  <svg id="deco" viewBox="0 0 420 420" style="position:absolute;right:70px;top:150px;width:420px;height:420px">
+    <defs><pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#ececef"/></pattern></defs>
+    <rect width="420" height="420" fill="url(#g)" rx="18"/>
+    <path d="M90 340 L92 300 L95 258 L97 214 L100 172 L101 128 L104 88 L146 84 L190 80 L234 79 L278 76 L322 74 L326 116 L329 160 L330 204 L333 248 L334 290 L336 330 L292 334 L248 336 L204 339 L160 340 L118 343 L95 343"
+      fill="none" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="90" cy="340" r="8" fill="var(--y)" stroke="#1d1d1f" stroke-width="2"/>
+  </svg>
+</section>
+
+<!-- 2 ─────────────────────────── Principe -->
+<section class="slide" data-t="34" data-speaker="Yu Zhao" data-notes="&lt;b>Yu Zhao&lt;/b> · L'idée est simple. À chaque pas, on avance d'une longueur L dans une direction θ. On ajoute ce petit déplacement à la position d'avant. C'est la formule à gauche. &lt;i>[cliquer deux fois sur « + 1 pas », puis sur « Faire une boucle »]&lt;/i> Un pas, encore un pas… et maintenant une boucle. On revient presque au départ : l'écart qui reste, c'est l'erreur de fermeture. Il faut donc bien compter les pas, estimer leur longueur et connaître la direction. Le tout sans GPS : le départ est choisi sur le plan.">
+  <div class="kicker r">01 — Principe</div>
+  <h2 class="r" style="--d:1">Un pas, une longueur, un cap</h2>
+  <div class="row" id="pdr">
+    <div class="col r" style="--d:2;width:470px">
+      <div class="card">
+        <div class="formula">X<sub>k</sub> = X<sub>k−1</sub> + L<sub>k</sub> sin θ<sub>k</sub><br>Y<sub>k</sub> = Y<sub>k−1</sub> + L<sub>k</sub> cos θ<sub>k</sub></div>
+        <p class="mono small mute" id="pdrEq" style="margin:12px 0 0;min-height:44px">θ = 0° (nord), X vers l'est, Y vers le nord</p>
+      </div>
+      <div class="card" style="display:flex;gap:18px;align-items:center">
+        <div class="compass"><span>N</span><i id="needle"></i></div>
+        <div style="flex:1">
+          <div class="bl" style="margin-top:0"><span>Cap θ</span><b id="thV">0°</b></div>
+          <input type="range" id="th" min="0" max="359" value="0">
+          <div class="bl"><span>Longueur L</span><b id="lV">0,71 m</b></div>
+          <input type="range" id="len" min="40" max="110" value="71">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn y" id="stepBtn">+ 1 pas</button>
+        <button class="btn" id="loopBtn">Faire une boucle</button>
+        <button class="btn" id="resetBtn">Remise à zéro</button>
+      </div>
+      <p class="small mute" style="margin:0">Sans GPS · départ choisi sur le plan · calcul sur le téléphone</p>
+    </div>
+    <div class="r" style="--d:3;flex:1;position:relative">
+      <svg id="pdrSvg" width="610" height="470"></svg>
+      <div id="pdrStat" class="small" style="position:absolute;left:16px;top:12px;background:rgba(255,255,255,.9);padding:6px 10px;border-radius:8px">0 pas · 0,00 m</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 ─────────────────────────── Exigences & démarche -->
+<section class="slide" data-t="27" data-speaker="Yu Zhao" data-notes="&lt;b>Yu Zhao&lt;/b> · Nos exigences sont chiffrées. Au plus 2 pas d'erreur sur 100 pas. Au plus 2 mètres d'erreur sur 20 mètres. Au plus 5 mètres d'écart après une boucle de 40 mètres. Et moins de 250 millisecondes avant l'affichage. Nous avons fait deux prototypes en parallèle : le principal, devenu l'application finale, et un exploratoire pour tester d'autres modèles. Puis nous les avons comparés sur les mêmes données.">
+  <div class="kicker r">02 — Exigences et démarche</div>
+  <h2 class="r" style="--d:1">Des exigences mesurables, deux prototypes</h2>
+  <div class="row">
+    <div style="width:520px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div class="card r" style="--d:2"><div class="big">±2 <span style="font-size:22px">pas</span></div><div class="mute small">sur 100 pas<br>REQ-EXT-02</div></div>
+      <div class="card r" style="--d:3"><div class="big">±2 <span style="font-size:22px">m</span></div><div class="mute small">sur une ligne de 20 m<br>REQ-DR-EXT-03</div></div>
+      <div class="card r" style="--d:4"><div class="big">≤5 <span style="font-size:22px">m</span></div><div class="mute small">fermeture, boucle ≥ 40 m<br>REQ-DR-EXT-04</div></div>
+      <div class="card r" style="--d:5"><div class="big">≤250 <span style="font-size:22px">ms</span></div><div class="mute small">pas → affichage<br>REQ-DR-EXT-06</div></div>
+      <div class="card r" style="--d:6;grid-column:span 2;display:flex;gap:22px;align-items:center">
+        <span class="pill">50 Hz</span><span class="pill">0 pas immobile 30 s</span><span class="pill">aucun GPS</span><span class="pill">iOS, calcul local</span>
+      </div>
+    </div>
+    <div class="r" style="--d:4;flex:1">
+      <svg viewBox="0 0 560 330" width="560" height="330" id="tracks">
+        <text x="0" y="36" font-size="15" font-weight="600">Prototype principal</text>
+        <text x="0" y="56" font-size="13" fill="#6e6e73">incréments I1 → I5</text>
+        <text x="0" y="246" font-size="15" font-weight="600">Prototype exploratoire</text>
+        <text x="0" y="266" font-size="13" fill="#6e6e73">études A–D</text>
+        <path class="tk" d="M175 44 H320 C370 44 370 150 420 150" stroke="#1d1d1f"/>
+        <path class="tk" d="M175 254 H320 C370 254 370 150 420 150" stroke="#9a9aa2"/>
+        <g font-size="12" fill="#6e6e73">
+          <circle cx="190" cy="44" r="5" fill="#1d1d1f"/><text x="190" y="24" text-anchor="middle">V1/V2</text>
+          <circle cx="250" cy="44" r="5" fill="#1d1d1f"/><text x="250" y="72" text-anchor="middle">calibration</text>
+          <circle cx="310" cy="44" r="5" fill="#1d1d1f"/><text x="310" y="24" text-anchor="middle">plan PG1</text>
+          <circle cx="225" cy="254" r="5" fill="#9a9aa2"/><text x="225" y="236" text-anchor="middle">3 modèles de L</text>
+          <circle cx="290" cy="254" r="5" fill="#9a9aa2"/><text x="290" y="284" text-anchor="middle">cap adaptatif</text>
+        </g>
+        <rect x="420" y="118" width="140" height="64" rx="12" fill="#FFD500"/>
+        <text x="490" y="145" font-size="15" font-weight="700" text-anchor="middle">mêmes données</text>
+        <text x="490" y="166" font-size="13" text-anchor="middle">A–E → E retenue</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- 4 ─────────────────────────── Architecture -->
+<section class="slide" data-t="31" data-speaker="Yu Zhao" data-notes="&lt;b>Yu Zhao&lt;/b> · &lt;i>[cliquer sur « Animer un pas »]&lt;/i> Voici le chemin d'un pas. L'accéléromètre envoie une mesure toutes les 20 millisecondes. On détecte le pas, on calcule sa longueur et la nouvelle position, puis l'écran se met à jour. En bas, la boussole envoie la direction. On la lisse et on la garde en mémoire, pour prendre la direction au moment exact du pas. Le calcul est séparé de l'interface : on peut le tester sur l'ordinateur.">
+  <div class="kicker r">03 — Architecture</div>
+  <h2 class="r" style="--d:1;margin-bottom:18px">Le chemin d'un pas, du capteur à l'écran</h2>
+  <div id="arch" class="r" style="--d:2">
+    <svg id="archSvg"></svg>
+  </div>
+  <div class="row r" style="--d:3;margin-top:6px;align-items:flex-start">
+    <div class="card" id="archInfo" style="flex:1;padding:14px 18px"><span class="mute">Cliquez sur un bloc pour voir son rôle.</span></div>
+    <div class="col" style="gap:10px;width:200px"><button class="btn y" id="animBtn">▶ Animer un pas</button></div>
+  </div>
+  <div class="layers r" style="--d:4">
+    <div><b>src/pdr/</b>calcul pur, testé sous Node</div>
+    <div><b>src/app/index.tsx</b>capteurs, orchestration</div>
+    <div><b>src/map/</b>Apple Plans, plan PG1, canevas</div>
+    <div><b>src/log/</b>journal CSV, rejouable</div>
+  </div>
+</section>
+
+<!-- 5 ─────────────────────────── Temps réel -->
+<section class="slide" data-t="29" data-speaker="Yu Zhao" data-notes="&lt;b>Yu Zhao&lt;/b> · Le modèle AADL décrit quatre tâches : acquisition et détection toutes les 20 millisecondes, position à chaque pas, et affichage. Dans le code, les trois calculs tournent dans une seule fonction. OSATE donne 140 millisecondes au pire, sous la limite de 250. Sur l'iPhone, nous avons mesuré 77 millisecondes au plus. Et une mesure se calcule en 1,3 milliseconde au plus, sur 20 disponibles. Mingrun continue avec la détection des pas et les résultats.">
+  <div class="kicker r">04 — Modèle AADL et temps réel</div>
+  <h2 class="r" style="--d:1">Largement dans les temps</h2>
+  <div class="row">
+    <div class="card r" style="--d:2;width:470px">
+      <h3>Threads du modèle AADL <span class="pill" style="margin-left:6px">vérifié OSATE 2.20</span></h3>
+      <table class="t">
+        <tr><th>Thread</th><th>Déclenchement</th><th>Période</th><th>Échéance</th></tr>
+        <tr><td class="mono">Acquisition</td><td>périodique</td><td>20 ms</td><td>20 ms</td></tr>
+        <tr><td class="mono">Step_Detection</td><td>périodique</td><td>20 ms</td><td>20 ms</td></tr>
+        <tr><td class="mono">Dead_Reckoning</td><td>sporadique</td><td>≥ 320 ms</td><td>20 ms</td></tr>
+        <tr><td class="mono">UI</td><td>hybride</td><td>100 ms</td><td>100 ms</td></tr>
+      </table>
+      <p class="small mute" style="margin:14px 0 0">Dans le code, les trois threads de calcul s'exécutent dans <b>un seul callback</b> de l'accéléromètre (un seul fil JavaScript).</p>
+    </div>
+    <div class="col r" style="--d:3;flex:1;gap:6px">
+      <h3>Latence pas → affichage <span class="mute small" style="font-weight:400">(limite 250 ms)</span></h3>
+      <div class="bl"><span>OSATE, pire cas (échéances)</span><b>140 ms</b></div>
+      <div class="track"><div class="fill" style="--w:56%;background:#c7c7cf"></div><div class="limit" style="left:calc(100% - 2px)"></div></div>
+      <div class="bl"><span>OSATE, temps d'exécution max</span><b>82,8 ms</b></div>
+      <div class="track"><div class="fill" style="--w:33.1%;background:#9a9aa2"></div><div class="limit" style="left:calc(100% - 2px)"></div></div>
+      <div class="bl"><span>Mesuré sur l'iPhone (max, 7 essais)</span><b style="color:var(--ok)">77 ms</b></div>
+      <div class="track"><div class="fill" style="--w:30.8%;background:var(--ok)"></div><div class="limit" style="left:calc(100% - 2px)"></div></div>
+      <h3 style="margin-top:26px">Calcul d'un échantillon <span class="mute small" style="font-weight:400">(période 20 ms)</span></h3>
+      <div class="bl" style="margin-top:4px"><span>Max mesuré sur l'iPhone (callback complet)</span><b>1,32 ms ≈ 7 %</b></div>
+      <div class="track"><div class="fill" style="--w:6.6%;background:var(--y)"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 ─────────────────────────── Détection -->
+<section class="slide" data-t="33" data-speaker="Mingrun Li" data-notes="&lt;b>Mingrun Li&lt;/b> · &lt;i>[cliquer sur « V1 »]&lt;/i> Merci. Pour détecter un pas, on cherche les pics d'accélération au-dessus d'un seuil. Mais un pas donne souvent deux pics : le talon, puis la poussée. La V1 compte donc trop. &lt;i>[cliquer sur « V2 »]&lt;/i> La V2 regroupe les pics à moins de 320 millisecondes et garde le plus fort. Sur 88 mètres, 153 pas pour la V1, 123 pour la V2 : 24 % de trop.">
+  <div class="kicker r">05 — Détection des pas</div>
+  <h2 class="r" style="--d:1">Un pas, souvent deux pics</h2>
+  <div class="row">
+    <div class="r" style="--d:2">
+      <canvas id="sig" width="1480" height="640" style="width:740px;height:320px;background:#fff;border:1px solid var(--line);border-radius:14px"></canvas>
+      <div style="display:flex;gap:10px;margin-top:14px;align-items:center">
+        <button class="btn" id="v1Btn">V1 : chaque pic &gt; 0,15 g</button>
+        <button class="btn on" id="v2Btn">V2 : fusion dans 320 ms</button>
+        <span class="small mute" style="margin-left:auto">signal illustratif (synthétique)</span>
+      </div>
+    </div>
+    <div class="col r" style="--d:3;flex:1">
+      <div class="card" style="text-align:center"><div class="mute small">Pas détectés sur ce signal (10 pas réels)</div><div class="big" id="sigCount">10</div></div>
+      <div class="card">
+        <h3>Aller-retour de 88 m</h3>
+        <div class="bl" style="margin-top:2px"><span>V1</span><b>153 pas</b></div>
+        <div class="track" style="height:12px"><div class="fill" style="--w:100%;background:var(--bad)"></div></div>
+        <div class="bl"><span>V2</span><b>123 pas</b></div>
+        <div class="track" style="height:12px"><div class="fill" style="--w:80.4%;background:var(--ok)"></div></div>
+        <p class="small mute" style="margin:10px 0 0">V1 compte <b>24 %</b> de trop. V2 date le pas à son pic le plus fort.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 ─────────────────────────── Longueur -->
+<section class="slide" data-t="33" data-speaker="Mingrun Li" data-notes="&lt;b>Mingrun Li&lt;/b> · Au début, la longueur était fixe : 0,71 mètre. Mais sur la même ligne de 20 mètres, nous avons fait 32, 28 ou 25 pas selon la vitesse. Deux essais sur trois dépassaient alors la limite. &lt;i>[faire glisser le curseur de fréquence]&lt;/i> Maintenant, la longueur suit la cadence : plus on marche vite, plus le pas est long. On calibre aussi un coefficient k sur une distance connue. Résultat : moins de 0,5 mètre d'erreur. Le prototype exploratoire arrive à la même conclusion.">
+  <div class="kicker r">06 — Longueur du pas</div>
+  <h2 class="r" style="--d:1">La longueur suit la cadence</h2>
+  <div class="row">
+    <div class="col r" style="--d:2;width:500px">
+      <div class="card">
+        <div class="formula">L = k (A + B·f)</div>
+        <p class="small mute" style="margin:6px 0 14px">A = 0,265 m · B = 0,25 m/Hz · f = 1 / médiane des 4 derniers intervalles · k calibré = 1,034</p>
+        <div class="bl" style="margin-top:0"><span>Fréquence de pas f</span><b id="fV">1,80 Hz</b></div>
+        <input type="range" id="freq" min="100" max="250" value="180">
+        <div style="display:flex;align-items:baseline;gap:10px;margin-top:12px"><span class="mute">L =</span><span class="big" id="LV">0,74 m</span><span class="mute small" id="LTag">marche normale</span></div>
+        <svg id="feet" width="456" height="56" style="margin-top:8px"></svg>
+      </div>
+      <div class="card">
+        <h3>Prototype exploratoire : même conclusion <span class="mute small" style="font-weight:400">(MAE, 6 × 22 m)</span></h3>
+        <div style="display:grid;grid-template-columns:110px 1fr 60px;gap:8px 12px;align-items:center;font-size:15px">
+          <span>Pas fixe</span><div class="track" style="height:10px"><div class="fill" style="--w:100%;background:#c7c7cf"></div></div><b>2,00 m</b>
+          <span>Weinberg</span><div class="track" style="height:10px"><div class="fill" style="--w:51.5%;background:#9a9aa2"></div></div><b>1,03 m</b>
+          <span>Cadence</span><div class="track" style="height:10px"><div class="fill" style="--w:41%;background:var(--ok)"></div></div><b>0,82 m</b>
+        </div>
+      </div>
+    </div>
+    <div class="card r" style="--d:3;flex:1">
+      <h3>Ligne droite de 20 m — distance estimée</h3>
+      <p class="small mute" style="margin:0 0 6px">32, 28 et 25 pas réels selon l'allure</p>
+      <svg id="line20" width="520" height="300"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- 8 ─────────────────────────── Cap -->
+<section class="slide" data-t="23" data-speaker="Mingrun Li" data-notes="&lt;b>Mingrun Li&lt;/b> · La direction vient de la boussole de l'iPhone. Le pas est confirmé un peu après le pic ; dans un virage, la direction aurait déjà changé. On lit donc la direction au moment du pic. Nous avons aussi essayé d'ajouter le gyroscope. La direction a dérivé de 58 degrés et l'erreur a doublé. Nous l'avons donc abandonné.">
+  <div class="kicker r">07 — Cap</div>
+  <h2 class="r" style="--d:1">Le bon cap, au bon instant</h2>
+  <div class="row">
+    <div class="col r" style="--d:2;width:560px">
+      <div class="card">
+        <svg id="capSvg" width="514" height="230"></svg>
+        <p class="small mute" style="margin:6px 0 0">Boussole iOS, lissage circulaire (α = 0,2), historique de 64 valeurs ; θ<sub>0</sub> = moyenne sur 1 s immobile.</p>
+      </div>
+      <div style="display:flex;gap:10px"><button class="btn y" id="capBtn">▶ Rejouer</button></div>
+    </div>
+    <div class="card r" style="--d:3;flex:1">
+      <h3>Essai : fusion gyroscope + boussole</h3>
+      <div style="display:flex;gap:18px;justify-content:center;margin-top:8px">
+        <figure style="margin:0;text-align:center"><img src="assets/gyro-boussole.jpg" style="height:250px;border-radius:10px;border:1px solid var(--line)"><figcaption class="small" style="margin-top:6px">Boussole seule<br><b style="color:var(--ok)">3,0 %</b> de fermeture</figcaption></figure>
+        <figure style="margin:0;text-align:center"><img src="assets/gyro-fusion.jpg" style="height:250px;border-radius:10px;border:1px solid var(--line)"><figcaption class="small" style="margin-top:6px">Fusion gyroscope<br><b style="color:var(--bad)">6,5 %</b> · dérive de 58°</figcaption></figure>
+      </div>
+      <p class="small" style="margin:12px 0 0;text-align:center">→ fusion <b>abandonnée</b> (biais du gyroscope) ; code conservé, désactivé</p>
+    </div>
+  </div>
+</section>
+
+<!-- 9 ─────────────────────────── Choix -->
+<section class="slide" data-t="18" data-speaker="Mingrun Li" data-notes="&lt;b>Mingrun Li&lt;/b> · Pour choisir, nous avons comparé notre solution, la configuration E, aux configurations A à D, sur la même marche. E finit à 9,65 mètres du départ, contre 10,34 pour B. Un seul essai, mais il a guidé notre choix : la configuration E est l'application finale.">
+  <div class="kicker r">08 — Comparaison et choix</div>
+  <h2 class="r" style="--d:1">Deux prototypes, mêmes données, un choix</h2>
+  <div class="row">
+    <img src="assets/comparaison-AE.png" class="r" style="--d:2;height:470px;border-radius:12px;border:1px solid var(--line);background:#fff">
+    <div class="col r" style="--d:3;flex:1">
+      <div class="card">
+        <h3>Fermeture sur la même acquisition</h3>
+        <div class="bl" style="margin-top:4px"><span>B — cadence + cap brut (exploratoire)</span><b>10,34 m</b></div>
+        <div class="track" style="height:14px"><div class="fill" style="--w:100%;background:#9a9aa2"></div></div>
+        <div class="bl"><span>E — prototype principal</span><b style="color:var(--ok)">9,65 m</b></div>
+        <div class="track" style="height:14px"><div class="fill" style="--w:93.3%;background:var(--ok)"></div></div>
+        <p class="small mute" style="margin:10px 0 0">Une seule acquisition : elle oriente le choix, sans preuve statistique.</p>
+      </div>
+      <div class="card" style="background:#fffbe0;border-color:#f3e39a">
+        <h3>Application finale = configuration E</h3>
+        <ul style="margin:0;padding-left:20px">
+          <li>détecteur V2 (fusion 320 ms)</li>
+          <li>longueur fondée sur la cadence, calibrée</li>
+          <li>cap iOS lissé, lu à l'instant du pic</li>
+          <li>pas de fusion gyroscope</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 ─────────────────────────── Validation -->
+<section class="slide" data-t="24" data-speaker="Mingrun Li" data-notes="&lt;b>Mingrun Li&lt;/b> · Validation finale sur l'iPhone : toutes les exigences sont respectées. Le comptage est juste à la limite : 2 pas d'erreur au pire. Sur 20 mètres, moins de 43 centimètres d'erreur. Après une boucle de plus de 40 mètres, 1,24 et 0,61 mètre d'écart. L'affichage, 77 millisecondes au plus. Téléphone immobile : aucun pas. Nous avons aussi 32 tests automatiques.">
+  <div class="kicker r">09 — Validation finale sur iPhone</div>
+  <h2 class="r" style="--d:1">Toutes les exigences satisfaites</h2>
+  <div class="vrow small mute r" style="--d:1;padding-top:0"><span>Exigence</span><span>Limite</span><span>Part de la limite utilisée</span><span>Résultat</span><span></span></div>
+  <div class="vrow r" style="--d:2"><span>Comptage, 100 pas × 3</span><span>≤ 2 pas</span><div class="track"><div class="fill" style="--w:100%;background:#e8b400"></div></div><b>0 / 1 / 2</b><span class="check" style="--d:2">✓</span></div>
+  <div class="vrow r" style="--d:3"><span>Distance, 20 m × 3</span><span>≤ 2 m</span><div class="track"><div class="fill" style="--w:21.5%;background:var(--ok)"></div></div><b>≤ 0,43 m</b><span class="check" style="--d:3">✓</span></div>
+  <div class="vrow r" style="--d:4"><span>Fermeture, boucle &gt; 40 m × 2</span><span>≤ 5 m</span><div class="track"><div class="fill" style="--w:24.8%;background:var(--ok)"></div></div><b>1,24 / 0,61 m</b><span class="check" style="--d:4">✓</span></div>
+  <div class="vrow r" style="--d:5"><span>Délai pas → affichage</span><span>≤ 250 ms</span><div class="track"><div class="fill" style="--w:30.8%;background:var(--ok)"></div></div><b>77 ms</b><span class="check" style="--d:5">✓</span></div>
+  <div class="vrow r" style="--d:6"><span>Immobile 30 s</span><span>0 pas</span><div class="track"><div class="fill" style="--w:0%"></div></div><b>0 pas</b><span class="check" style="--d:6">✓</span></div>
+  <div class="vrow r" style="--d:7"><span>Fréquence d'acquisition</span><span>50 Hz</span><div></div><b>50 Hz</b><span class="check" style="--d:7">✓</span></div>
+  <div class="vrow r" style="--d:8;border:none"><span>Sans GPS, calcul local</span><span>inspection</span><div></div><b>aucun appel de position</b><span class="check" style="--d:8">✓</span></div>
+  <p class="small mute r" style="--d:9;margin-top:14px">+ 32 tests unitaires (<span class="mono">npm test</span>) · journaux CSV rejouables (<span class="mono">npm run replay</span>)</p>
+</section>
+
+<!-- 11 ─────────────────────────── Limites & démo -->
+<section class="slide" data-t="15" data-speaker="Mingrun Li" data-notes="&lt;b>Mingrun Li&lt;/b> · Les limites : un seul utilisateur, une boussole parfois perturbée, et le téléphone tenu devant soi. Pour aller plus loin, on pourrait utiliser la forme des couloirs pour corriger la direction. Et maintenant, passons à la démonstration.">
+  <div class="kicker r">10 — Limites et suite</div>
+  <h2 class="r" style="--d:1">Ce qui reste à faire</h2>
+  <div class="row">
+    <div class="card r" style="--d:2;flex:1">
+      <h3>Limites</h3>
+      <ul style="margin:0;padding-left:20px">
+        <li>un utilisateur, un iPhone ; seul k est calibré</li>
+        <li>boussole perturbée en intérieur (jusqu'à 5 m d'écart latéral sur 20 m)</li>
+        <li>téléphone tenu devant soi, dans l'axe de la marche</li>
+        <li>premier pas parfois compté deux fois</li>
+      </ul>
+    </div>
+    <div class="card r" style="--d:3;flex:1">
+      <h3>Perspectives</h3>
+      <ul style="margin:0;padding-left:20px">
+        <li>corriger le cap avec la géométrie des couloirs</li>
+        <li>recaler la position sur des points connus (portes, escaliers)</li>
+        <li>ajuster A et B sur plusieurs utilisateurs</li>
+      </ul>
+    </div>
+  </div>
+  <div class="r" style="--d:5;margin-top:64px;text-align:center"><span class="demo"><i></i>Démonstration</span></div>
+</section>
+
+<div id="speaker"><i></i><span>Présenté par</span><b></b></div><div id="bar"></div><div id="timer" title="T : remettre à zéro">0:00 / 5:00</div><div id="count"></div>
+</div>
+<aside id="notes"></aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const fr = (n, d = 2) => n.toFixed(d).replace('.', ',');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+/* ── Navigation ─────────────────────────────────────── */
+const stage = $('#stage'), slides = [...document.querySelectorAll('.slide')];
+let cur = 0;
+function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+function go(i) {
+  i = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('past', k < i); });
+  cur = i; history.replaceState(null, '', '#' + (i + 1));
+  $('#bar').style.width = ((i + 1) / slides.length * 100) + '%';
+  const sp = s0 => s0.dataset.speaker; const spk = $('#speaker'); spk.querySelector('b').textContent = sp(slides[i]); spk.style.setProperty('--c', sp(slides[i]) === 'Yu Zhao' ? '#2f6fde' : '#e07a1f');
+  $('#count').textContent = `${i + 1} / ${slides.length}`;
+  const s = slides[i];
+  $('#notes').innerHTML = `<b>${i + 1}. ~${s.dataset.t} s</b> — ${s.dataset.notes || ''}`;
+  if (!t0 && i > 0) t0 = Date.now();
+  (enter[i] || (() => {}))();
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'Home') go(0); else if (e.key === 'End') go(slides.length - 1);
+  else if (e.key === 'n' || e.key === 'N') $('#notes').classList.toggle('show');
+  else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  else if (e.key === 't' || e.key === 'T') t0 = Date.now();
+});
+let t0 = 0;
+setInterval(() => {
+  const s = t0 ? Math.floor((Date.now() - t0) / 1000) : 0, tm = $('#timer');
+  tm.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 5:00`;
+  tm.className = s >= 300 ? 'over' : s >= 270 ? 'warn' : '';
+}, 500);
+$('#timer').onclick = () => t0 = Date.now();
+const enter = {};
+
+/* ── 2. Démo PDR ────────────────────────────────────── */
+(() => {
+  const svg = $('#pdrSvg'), W = 610, H = 470;
+  let pts = [[0, 0]], timer = null;
+  const th = $('#th'), len = $('#len');
+  const upd = () => { $('#thV').textContent = th.value + '°'; $('#lV').textContent = fr(len.value / 100) + ' m'; $('#needle').style.transform = `rotate(${th.value}deg)`; };
+  th.oninput = len.oninput = upd; upd();
+  function draw() {
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    let x0 = Math.min(...xs, -3), x1 = Math.max(...xs, 3), y0 = Math.min(...ys, -3), y1 = Math.max(...ys, 3);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const span = Math.max((x1 - x0 + 3) / W, (y1 - y0 + 3) / H, 12 / H); // m per px
+    const X = x => W / 2 + (x - cx) / span, Y = y => H / 2 - (y - cy) / span;
+    svg.innerHTML = '';
+    const step = span * 50 > 2 ? 5 : 1;
+    for (let g = Math.floor((cx - W * span / 2) / step) * step; g < cx + W * span / 2; g += step) el('line', { x1: X(g), x2: X(g), y1: 0, y2: H, stroke: g === 0 ? '#d8d8de' : '#f0f0f3' }, svg);
+    for (let g = Math.floor((cy - H * span / 2) / step) * step; g < cy + H * span / 2; g += step) el('line', { y1: Y(g), y2: Y(g), x1: 0, x2: W, stroke: g === 0 ? '#d8d8de' : '#f0f0f3' }, svg);
+    el('text', { x: W - 40, y: H - 14, 'font-size': 12, fill: '#999' }, svg).textContent = step + ' m';
+    el('polyline', { points: pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' '), fill: 'none', stroke: '#1d1d1f', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    pts.forEach((p, i) => i && el('circle', { cx: X(p[0]), cy: Y(p[1]), r: 2.6, fill: '#1d1d1f' }, svg));
+    el('circle', { cx: X(0), cy: Y(0), r: 7, fill: '#FFD500', stroke: '#1d1d1f', 'stroke-width': 1.5 }, svg);
+    const [lx, ly] = pts[pts.length - 1], a = th.value * Math.PI / 180;
+    const g = el('g', { transform: `translate(${X(lx)},${Y(ly)}) rotate(${th.value})` }, svg);
+    el('path', { d: 'M0 -13 L8 8 L0 3 L-8 8 Z', fill: '#2f6fde' }, g);
+    let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    $('#pdrStat').innerHTML = `${pts.length - 1} pas · ${fr(d)} m` + (pts.length > 4 ? ` · à <b>${fr(Math.hypot(lx, ly))} m</b> du départ` : '');
+  }
+  function step(theta, L) {
+    const [x, y] = pts[pts.length - 1], a = theta * Math.PI / 180;
+    const nx = x + L * Math.sin(a), ny = y + L * Math.cos(a);
+    $('#pdrEq').innerHTML = `X = ${fr(x)} + ${fr(L)}·sin ${Math.round(theta)}° = <b>${fr(nx)}</b><br>Y = ${fr(y)} + ${fr(L)}·cos ${Math.round(theta)}° = <b>${fr(ny)}</b>`;
+    pts.push([nx, ny]); draw();
+  }
+  $('#stepBtn').onclick = () => step(+th.value, len.value / 100);
+  $('#resetBtn').onclick = () => { clearInterval(timer); pts = [[0, 0]]; $('#pdrEq').textContent = "θ = 0° (nord), X vers l'est, Y vers le nord"; draw(); };
+  $('#loopBtn').onclick = () => {
+    clearInterval(timer); pts = [[0, 0]];
+    const plan = []; [[0, 9], [90, 7], [180, 9], [270, 7]].forEach(([h, n]) => { for (let i = 0; i < n; i++) plan.push(h); });
+    let i = 0, seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280 - .5;
+    timer = setInterval(() => {
+      if (i >= plan.length) return clearInterval(timer);
+      const h = (plan[i++] + 6 * rnd() + 360) % 360, L = .71 + .06 * rnd();
+      th.value = Math.round(h); len.value = Math.round(L * 100); upd(); step(h, L);
+    }, 170);
+  };
+  draw();
+})();
+
+/* ── 3. Pistes ─────────────────────────────────────── */
+document.querySelectorAll('#tracks .tk').forEach(p => { p.setAttribute('fill', 'none'); p.setAttribute('stroke-width', 3); p.setAttribute('stroke-linecap', 'round'); });
+enter[2] = () => document.querySelectorAll('#tracks .tk').forEach((p, k) => {
+  const L = p.getTotalLength(); p.style.transition = 'none'; p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
+  p.getBoundingClientRect(); p.style.transition = `stroke-dashoffset 1.6s cubic-bezier(.2,.7,.2,1) ${.5 + k * .25}s`; p.style.strokeDashoffset = 0;
+});
+
+/* ── 4. Architecture ───────────────────────────────── */
+(() => {
+  const box = $('#arch'), svg = $('#archSvg');
+  const N = {
+    acc: [0, 20, 'Accéléromètre', '50 Hz, en g', 1, "<b>Accéléromètre</b> — <span class=mono>expo-sensors</span>, période demandée 20 ms ; la fréquence est calculée sur l'horodatage du capteur (50 Hz). <span class=pill>REQ-FCT-01</span> <span class=pill>REQ-EXT-01</span>"],
+    det: [236, 20, 'Détection', 'norme, base, pic, V2', 0, "<b>Détection</b> — norme ‖a‖, ligne de base 1 g (1 s), lissage 100 ms, pic &gt; 0,15 g, fusion des pics dans 320 ms (V2). <span class=pill>REQ-FCT-03/04</span>"],
+    len: [472, 20, 'Longueur', 'L = k(A + B·f)', 0, "<b>Longueur du pas</b> — f = 1 / médiane des 4 derniers intervalles ; k calibré sur une distance connue. <span class=pill>REQ-FCT-06</span>"],
+    dr: [708, 20, 'Position', 'Xk, Yk', 0, "<b>Position</b> — X<sub>k</sub> = X<sub>k−1</sub> + L sin θ, Y<sub>k</sub> = Y<sub>k−1</sub> + L cos θ ; tracé borné à 2000 points. <span class=pill>REQ-FCT-08</span>"],
+    ui: [944, 20, 'Écran', 'pas, plan, trajet', 0, "<b>Écran</b> — mis à jour immédiatement à chaque pas ; fond Apple Plans, plan PG1 ou canevas vierge. <span class=pill>REQ-FCT-10–12</span> <span class=pill>REQ-DR-EXT-06</span>"],
+    bou: [0, 220, 'Boussole iOS', 'cap magnétique', 1, "<b>Boussole iOS</b> — <span class=mono>expo-location</span>, utilisé uniquement pour le cap, sans position GPS ; un événement quand le cap change d'au moins 1°. <span class=pill>REQ-FCT-02</span> <span class=pill>REQ-DR-EXT-07</span>"],
+    hf: [236, 220, 'Filtre du cap', 'lissage + historique', 0, "<b>Filtre du cap</b> — lissage exponentiel sur le cercle (α = 0,2), historique de 64 valeurs ; θ<sub>0</sub> = moyenne circulaire sur 1 s immobile."],
+    pic: [708, 220, 'Cap au pic', '+ mode d’affichage', 0, "<b>Cap à l'instant du pic</b> — lu dans l'historique, pas le cap courant (retard jusqu'à 320 ms) ; conversion selon le fond : +1,5° (Apple Plans), −θ<sub>0</sub> (canevas), −33° (plan PG1). <span class=pill>REQ-FCT-07</span>"],
+  };
+  const W = 176, H = 82, nodes = {};
+  for (const k in N) {
+    const [x, y, t, s, sensor, info] = N[k], d = document.createElement('div');
+    d.className = 'node' + (sensor ? ' sensor' : ''); d.style.left = x + 'px'; d.style.top = y + 'px';
+    d.innerHTML = `${t}<small>${s}</small>`;
+    d.onclick = () => { box.querySelectorAll('.node').forEach(n => n.classList.remove('sel')); d.classList.add('sel'); $('#archInfo').innerHTML = info; };
+    box.appendChild(d); nodes[k] = d;
+  }
+  const P = (k, side, off = 0) => { const [x, y] = N[k]; return { r: [x + W, y + H / 2 + off], l: [x, y + H / 2 + off], t: [x + W / 2 + off, y], b: [x + W / 2 + off, y + H] }[side]; };
+  el('defs', {}, svg).innerHTML = '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d1d1f"/></marker>';
+  const E = {
+    a1: [P('acc', 'r'), P('det', 'l'), ''], a2: [P('det', 'r'), P('len', 'l'), 'pas'], a3: [P('len', 'r'), P('dr', 'l'), ''], a4: [P('dr', 'r'), P('ui', 'l'), ''],
+    b1: [P('bou', 'r'), P('hf', 'l'), ''], b2: [P('hf', 'r'), P('pic', 'l'), 'historique'],
+    up: [P('pic', 't', -40), P('dr', 'b', -40), 'cap'], dn: [P('dr', 'b', 40), P('pic', 't', 40), 'instant du pic', 1],
+  };
+  for (const k in E) {
+    const [[x1, y1], [x2, y2], lab, dash] = E[k];
+    el('line', { x1, y1, x2, y2, stroke: '#1d1d1f', 'stroke-width': 1.6, 'marker-end': 'url(#ah)', 'stroke-dasharray': dash ? '5 5' : '' }, svg);
+    if (lab) { const v = x1 === x2; el('text', { x: (x1 + x2) / 2 + (v ? (dash ? 8 : -8) : 0), y: (y1 + y2) / 2 + (v ? 4 : -8), 'font-size': 13, fill: '#6e6e73', 'text-anchor': v ? (dash ? 'start' : 'end') : 'middle' }, svg).textContent = lab; }
+  }
+  const dot = el('circle', { r: 7, fill: '#FFD500', stroke: '#1d1d1f', 'stroke-width': 1.5, opacity: 0 }, svg);
+  const dot2 = el('circle', { r: 6, fill: '#2f6fde', opacity: 0 }, svg);
+  function run(seq, d, done) {
+    let i = 0;
+    const next = () => {
+      if (i >= seq.length) { d.setAttribute('opacity', 0); return done && done(); }
+      const [[x1, y1], [x2, y2]] = E[seq[i]], tgt = seq[i + 1] ? null : null; const t0 = performance.now(), T = 520;
+      d.setAttribute('opacity', 1);
+      const f = now => { const u = Math.min(1, (now - t0) / T), e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        d.setAttribute('cx', x1 + (x2 - x1) * e); d.setAttribute('cy', y1 + (y2 - y1) * e);
+        if (u < 1) requestAnimationFrame(f); else { const key = { a1: 'det', a2: 'len', a3: 'dr', a4: 'ui', b1: 'hf', b2: 'pic', up: 'dr', dn: 'pic' }[seq[i]]; nodes[key].classList.add('flash'); setTimeout(() => nodes[key].classList.remove('flash'), 350); i++; next(); } };
+      requestAnimationFrame(f);
+    };
+    next();
+  }
+  $('#animBtn').onclick = () => { run(['b1', 'b2'], dot2); run(['a1', 'a2', 'a3', 'dn', 'up', 'a4'], dot); };
+})();
+
+/* ── 6. Signal et détection ────────────────────────── */
+(() => {
+  const fs = 50, T = 6, steps = [], sig = [];
+  for (let i = 0; i < 10; i++) steps.push(.45 + .54 * i);
+  const g = (t, m, s) => Math.exp(-((t - m) ** 2) / (2 * s * s));
+  for (let n = 0; n < T * fs; n++) {
+    const t = n / fs; let v = 0;
+    steps.forEach((m, i) => { v += .42 * g(t, m, .045) - .16 * g(t, m + .3, .06); if (i % 3 !== 1) v += .24 * g(t, m + .18, .04); });
+    sig.push(v + .012 * Math.sin(2 * Math.PI * 3.3 * t));
+  }
+  const peaks = []; for (let n = 1; n < sig.length - 1; n++) if (sig[n] > .15 && sig[n] >= sig[n - 1] && sig[n] > sig[n + 1]) peaks.push(n);
+  const groups = []; let cg = null;
+  peaks.forEach(n => { if (cg && (n - cg.start) / fs < .32) { cg.all.push(n); if (sig[n] > sig[cg.best]) cg.best = n; } else { cg = { start: n, best: n, all: [n] }; groups.push(cg); } });
+  const cv = $('#sig'), c = cv.getContext('2d'), Wd = 1480, Hd = 640, padL = 70, padR = 30, padT = 40, padB = 70;
+  const X = t => padL + t / T * (Wd - padL - padR), Y = v => padT + (.5 - v) / .75 * (Hd - padT - padB);
+  let mode = 2, anim = 0;
+  function draw(p) {
+    c.clearRect(0, 0, Wd, Hd); c.font = '24px Segoe UI, sans-serif';
+    c.strokeStyle = '#ececef'; c.lineWidth = 2; c.fillStyle = '#8e8e93';
+    [-.2, 0, .2, .4].forEach(v => { c.beginPath(); c.moveTo(padL, Y(v)); c.lineTo(Wd - padR, Y(v)); c.stroke(); c.fillText(fr(v, 1) + ' g', 4, Y(v) + 8); });
+    for (let s = 0; s <= T; s++) c.fillText(s + ' s', X(s) - 12, Hd - 24);
+    c.setLineDash([10, 8]); c.strokeStyle = '#d4483f'; c.beginPath(); c.moveTo(padL, Y(.15)); c.lineTo(Wd - padR, Y(.15)); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#d4483f'; c.fillText('seuil 0,15 g', Wd - padR - 140, Y(.15) - 10);
+    const tMax = p * T;
+    if (mode === 2) groups.forEach(gr => { if (gr.start / fs > tMax) return; c.fillStyle = 'rgba(255,213,0,.28)'; c.fillRect(X(gr.start / fs), padT, X(.32) - X(0), Hd - padT - padB); });
+    c.strokeStyle = '#1d1d1f'; c.lineWidth = 3.2; c.lineJoin = 'round'; c.beginPath();
+    sig.forEach((v, n) => { if (n / fs > tMax) return; n ? c.lineTo(X(n / fs), Y(v)) : c.moveTo(X(0), Y(v)); }); c.stroke();
+    let count = 0;
+    if (mode === 1) peaks.forEach(n => { if (n / fs > tMax) return; count++; c.fillStyle = '#d4483f'; c.beginPath(); c.arc(X(n / fs), Y(sig[n]), 11, 0, 7); c.fill(); });
+    else groups.forEach(gr => {
+      gr.all.forEach(n => { if (n / fs > tMax || n === gr.best) return; c.strokeStyle = '#9a9aa2'; c.lineWidth = 3; c.beginPath(); c.arc(X(n / fs), Y(sig[n]), 10, 0, 7); c.stroke(); });
+      if ((gr.start + .32 * fs) / fs > tMax) return; count++;
+      c.fillStyle = '#16935a'; c.beginPath(); c.arc(X(gr.best / fs), Y(sig[gr.best]), 12, 0, 7); c.fill();
+    });
+    $('#sigCount').textContent = count; $('#sigCount').style.color = mode === 1 ? 'var(--bad)' : 'var(--ok)';
+  }
+  function play() { cancelAnimationFrame(anim); const t0 = performance.now(); const f = now => { const p = Math.min(1, (now - t0) / 1800); draw(p); if (p < 1) anim = requestAnimationFrame(f); }; anim = requestAnimationFrame(f); }
+  $('#v1Btn').onclick = () => { mode = 1; $('#v1Btn').classList.add('on'); $('#v2Btn').classList.remove('on'); play(); };
+  $('#v2Btn').onclick = () => { mode = 2; $('#v2Btn').classList.add('on'); $('#v1Btn').classList.remove('on'); play(); };
+  enter[5] = () => setTimeout(play, 400);
+  draw(1);
+})();
+
+/* ── 7. Longueur du pas ────────────────────────────── */
+(() => {
+  const k = 1.034, A = .265, B = .25, f = $('#freq'), feet = $('#feet');
+  function upd() {
+    const fv = f.value / 100, L = Math.min(1.1, Math.max(.4, k * (A + B * fv)));
+    $('#fV').textContent = fr(fv) + ' Hz'; $('#LV').textContent = fr(L) + ' m';
+    $('#LTag').textContent = fv < 1.6 ? 'marche lente' : fv > 2.05 ? 'marche rapide' : 'marche normale';
+    feet.innerHTML = ''; const px = L * 95;
+    el('line', { x1: 0, x2: 456, y1: 46, y2: 46, stroke: '#ececef', 'stroke-width': 2 }, feet);
+    for (let i = 0; i * px < 450; i++) el('ellipse', { cx: 10 + i * px, cy: i % 2 ? 18 : 34, rx: 9, ry: 5, fill: '#1d1d1f', opacity: .85 }, feet);
+  }
+  f.oninput = upd; upd();
+  const s = $('#line20'), W = 520, x = v => 40 + (v - 16) / 8 * (W - 80);
+  function draw(p) {
+    s.innerHTML = '';
+    el('rect', { x: x(18), y: 20, width: x(22) - x(18), height: 220, fill: '#e7f5ee', rx: 8 }, s);
+    el('line', { x1: x(20), x2: x(20), y1: 20, y2: 240, stroke: '#16935a', 'stroke-width': 2 }, s);
+    el('text', { x: x(20), y: 14, 'font-size': 13, 'text-anchor': 'middle', fill: '#16935a' }, s).textContent = '20 m ± 2 m';
+    for (let v = 16; v <= 24; v += 1) { el('line', { x1: x(v), x2: x(v), y1: 240, y2: 246, stroke: '#aaa' }, s); el('text', { x: x(v), y: 264, 'font-size': 13, 'text-anchor': 'middle', fill: '#888' }, s).textContent = v; }
+    el('text', { x: 0, y: 84, 'font-size': 14, 'font-weight': 600 }, s).textContent = 'L fixe';
+    el('text', { x: 0, y: 100, 'font-size': 12, fill: '#888' }, s).textContent = '0,71 m';
+    el('text', { x: 0, y: 184, 'font-size': 14, 'font-weight': 600 }, s).textContent = 'Cadence';
+    el('text', { x: 0, y: 200, 'font-size': 12, fill: '#888' }, s).textContent = '+ calibration';
+    const fixed = [22.72, 19.88, 17.75], cad = [19.87, 20.43, 20.03];
+    fixed.forEach((v, i) => { const out = Math.abs(v - 20) > 2, xv = 20 + (v - 20) * p, c = el('circle', { cx: x(xv), cy: 88 - 14 + i * 14, r: 8, fill: out ? '#d4483f' : '#9a9aa2' }, s); if (p === 1 && out) el('text', { x: x(v), y: 60, 'font-size': 12, 'text-anchor': 'middle', fill: '#d4483f' }, s).textContent = fr(v) + ' m'; });
+    cad.forEach((v, i) => el('circle', { cx: x(20 + (v - 20) * p), cy: 188 - 14 + i * 14, r: 8, fill: '#16935a' }, s));
+    if (p === 1) el('text', { x: x(20), y: 290, 'font-size': 14, 'text-anchor': 'middle' }, s).innerHTML = 'Fixe : 2 essais sur 3 hors limite · Cadence : écart ≤ 0,43 m';
+  }
+  enter[6] = () => { const t0 = performance.now() + 500; const f = now => { const p = Math.max(0, Math.min(1, (now - t0) / 1100)); draw(1 - Math.pow(1 - p, 3)); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+  draw(1);
+})();
+
+/* ── 8. Cap au pic ─────────────────────────────────── */
+(() => {
+  const s = $('#capSvg'), W = 514, X = t => 30 + t / 1.0 * (W - 60);
+  function draw(p) {
+    s.innerHTML = '';
+    el('line', { x1: 20, x2: W - 10, y1: 170, y2: 170, stroke: '#bbb', 'stroke-width': 1.5 }, s);
+    el('text', { x: W - 10, y: 192, 'font-size': 12, 'text-anchor': 'end', fill: '#888' }, s).textContent = 'temps';
+    const tp = .25, tc = .25 + .32;
+    el('rect', { x: X(tp), y: 40, width: X(tc) - X(tp), height: 130, fill: 'rgba(255,213,0,.25)' }, s);
+    el('text', { x: (X(tp) + X(tc)) / 2, y: 162, 'font-size': 12, 'text-anchor': 'middle', fill: '#8a7400' }, s).textContent = 'fenêtre V2 : 320 ms';
+    const hist = [0, .08, .16, .25, .33, .41, .5, .58, .66, .75, .83, .91], ang = [12, 12, 14, 18, 30, 52, 74, 86, 90, 91, 90, 90];
+    hist.forEach((t, i) => {
+      if (t > p * 1.0) return;
+      const g = el('g', { transform: `translate(${X(t)},118)` }, s);
+      el('circle', { r: 13, fill: '#fff', stroke: t === tp ? '#2f6fde' : '#d6d6dc', 'stroke-width': t === tp ? 2 : 1 }, g);
+      el('line', { x1: 0, y1: 0, x2: 0, y2: -10, stroke: t === tp ? '#2f6fde' : '#888', 'stroke-width': 2.4, transform: `rotate(${ang[i]})`, 'stroke-linecap': 'round' }, g);
+    });
+    el('line', { x1: X(tp), x2: X(tp), y1: 60, y2: 170, stroke: '#1d1d1f', 'stroke-width': 2 }, s);
+    el('text', { x: X(tp), y: 210, 'font-size': 13, 'text-anchor': 'middle', 'font-weight': 600 }, s).textContent = 'pic';
+    if (p > .6) {
+      el('line', { x1: X(tc), x2: X(tc), y1: 60, y2: 170, stroke: '#16935a', 'stroke-width': 2, 'stroke-dasharray': '4 4' }, s);
+      el('text', { x: X(tc), y: 210, 'font-size': 13, 'text-anchor': 'middle', fill: '#16935a' }, s).textContent = 'pas confirmé';
+    }
+    if (p > .8) {
+      el('path', { d: `M${X(tc)} 96 C ${X(tc) - 20} 40, ${X(tp) + 30} 40, ${X(tp) + 4} 98`, fill: 'none', stroke: '#2f6fde', 'stroke-width': 2, 'marker-end': 'url(#ah2)' }, s);
+      el('text', { x: (X(tp) + X(tc)) / 2, y: 30, 'font-size': 13, 'text-anchor': 'middle', fill: '#2f6fde', 'font-weight': 600 }, s).textContent = 'cap lu dans l’historique';
+      el('text', { x: X(.86), y: 90, 'font-size': 12, 'text-anchor': 'middle', fill: '#888' }, s).textContent = 'cap courant : déjà tourné';
+    }
+    const d = el('defs', {}, s); d.innerHTML = '<marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f6fde"/></marker>';
+  }
+  function play() { const t0 = performance.now() + 300; const f = now => { const p = Math.max(0, Math.min(1, (now - t0) / 2200)); draw(p); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+  $('#capBtn').onclick = play; enter[7] = play; draw(1);
+})();
+
+setTimeout(() => $('#help').style.opacity = 0, 6000);
+go(Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1));
+</script>
+</body>
+</html>
