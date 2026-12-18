@@ -254,20 +254,20 @@ table.t td{padding:8px;border-bottom:1px solid #f0f0f2}
 </section>
 
 <!-- 6 ─────────────────────────── Détection -->
-<section class="slide" data-t="33" data-speaker="Mingrun Li" data-notes="&lt;b>Mingrun Li&lt;/b> · &lt;i>[cliquer sur « V1 »]&lt;/i> Merci. Pour détecter un pas, on cherche les pics d'accélération au-dessus d'un seuil. Mais un pas donne souvent deux pics : le talon, puis la poussée. La V1 compte donc trop. &lt;i>[cliquer sur « V2 »]&lt;/i> La V2 regroupe les pics à moins de 320 millisecondes et garde le plus fort. Sur 88 mètres, 153 pas pour la V1, 123 pour la V2 : 24 % de trop.">
+<section class="slide" data-t="33" data-speaker="Mingrun Li" data-notes="&lt;b>Mingrun Li&lt;/b> · &lt;i>[V1 affichée par défaut]&lt;/i> Merci. Pour détecter un pas, on cherche les pics d'accélération au-dessus d'un seuil. Mais un pas donne souvent deux pics : le talon, puis la poussée. La V1 compte donc trop. &lt;i>[cliquer sur « V2 »]&lt;/i> La V2 regroupe les pics à moins de 320 millisecondes et garde le plus fort. Sur 88 mètres, 153 pas pour la V1, 123 pour la V2 : 24 % de trop.">
   <div class="kicker r">05 — Détection des pas</div>
   <h2 class="r" style="--d:1">Un pas, souvent deux pics</h2>
   <div class="row">
     <div class="r" style="--d:2">
       <canvas id="sig" width="1480" height="640" style="width:740px;height:320px;background:#fff;border:1px solid var(--line);border-radius:14px"></canvas>
       <div style="display:flex;gap:10px;margin-top:14px;align-items:center">
-        <button class="btn" id="v1Btn">V1 : chaque pic &gt; 0,15 g</button>
-        <button class="btn on" id="v2Btn">V2 : fusion dans 320 ms</button>
+        <button class="btn on" id="v1Btn">V1 : chaque pic &gt; 0,15 g</button>
+        <button class="btn" id="v2Btn">V2 : fusion dans 320 ms</button>
         <span class="small mute" style="margin-left:auto">signal illustratif (synthétique)</span>
       </div>
     </div>
     <div class="col r" style="--d:3;flex:1">
-      <div class="card" style="text-align:center"><div class="mute small">Pas détectés sur ce signal (10 pas réels)</div><div class="big" id="sigCount">10</div></div>
+      <div class="card" style="text-align:center"><div class="mute small">Pas détectés sur ce signal (10 pas réels)</div><div class="big" id="sigCount">17</div></div>
       <div class="card">
         <h3>Aller-retour de 88 m</h3>
         <div class="bl" style="margin-top:2px"><span>V1</span><b>153 pas</b></div>
@@ -289,9 +289,9 @@ table.t td{padding:8px;border-bottom:1px solid #f0f0f2}
       <div class="card">
         <div class="formula">L = k (A + B·f)</div>
         <p class="small mute" style="margin:6px 0 14px">A = 0,265 m · B = 0,25 m/Hz · f = 1 / médiane des 4 derniers intervalles · k calibré = 1,034</p>
-        <div class="bl" style="margin-top:0"><span>Fréquence de pas f</span><b id="fV">1,80 Hz</b></div>
-        <input type="range" id="freq" min="100" max="250" value="180">
-        <div style="display:flex;align-items:baseline;gap:10px;margin-top:12px"><span class="mute">L =</span><span class="big" id="LV">0,74 m</span><span class="mute small" id="LTag">marche normale</span></div>
+        <div class="bl" style="margin-top:0"><span>Fréquence de pas f</span><b id="fV">1,67 Hz</b></div>
+        <input type="range" id="freq" min="100" max="250" value="167">
+        <div style="display:flex;align-items:baseline;gap:10px;margin-top:12px"><span class="mute">L =</span><span class="big" id="LV">0,71 m</span><span class="mute small" id="LTag">marche normale</span></div>
         <svg id="feet" width="456" height="56" style="margin-top:8px"></svg>
       </div>
       <div class="card">
@@ -319,7 +319,6 @@ table.t td{padding:8px;border-bottom:1px solid #f0f0f2}
     <div class="col r" style="--d:2;width:560px">
       <div class="card">
         <svg id="capSvg" width="514" height="230"></svg>
-        <p class="small mute" style="margin:6px 0 0">Boussole iOS, lissage circulaire (α = 0,2), historique de 64 valeurs ; θ<sub>0</sub> = moyenne sur 1 s immobile.</p>
       </div>
       <div style="display:flex;gap:10px"><button class="btn y" id="capBtn">▶ Rejouer</button></div>
     </div>
@@ -329,7 +328,6 @@ table.t td{padding:8px;border-bottom:1px solid #f0f0f2}
         <figure style="margin:0;text-align:center"><img src="assets/gyro-boussole.jpg" style="height:250px;border-radius:10px;border:1px solid var(--line)"><figcaption class="small" style="margin-top:6px">Boussole seule<br><b style="color:var(--ok)">3,0 %</b> de fermeture</figcaption></figure>
         <figure style="margin:0;text-align:center"><img src="assets/gyro-fusion.jpg" style="height:250px;border-radius:10px;border:1px solid var(--line)"><figcaption class="small" style="margin-top:6px">Fusion gyroscope<br><b style="color:var(--bad)">6,5 %</b> · dérive de 58°</figcaption></figure>
       </div>
-      <p class="small" style="margin:12px 0 0;text-align:center">→ fusion <b>abandonnée</b> (biais du gyroscope) ; code conservé, désactivé</p>
     </div>
   </div>
 </section>
@@ -347,7 +345,6 @@ table.t td{padding:8px;border-bottom:1px solid #f0f0f2}
         <div class="track" style="height:14px"><div class="fill" style="--w:100%;background:#9a9aa2"></div></div>
         <div class="bl"><span>E — prototype principal</span><b style="color:var(--ok)">9,65 m</b></div>
         <div class="track" style="height:14px"><div class="fill" style="--w:93.3%;background:var(--ok)"></div></div>
-        <p class="small mute" style="margin:10px 0 0">Une seule acquisition : elle oriente le choix, sans preuve statistique.</p>
       </div>
       <div class="card" style="background:#fffbe0;border-color:#f3e39a">
         <h3>Application finale = configuration E</h3>
@@ -386,7 +383,6 @@ table.t td{padding:8px;border-bottom:1px solid #f0f0f2}
       <h3>Limites</h3>
       <ul style="margin:0;padding-left:20px">
         <li>un utilisateur, un iPhone ; seul k est calibré</li>
-        <li>boussole perturbée en intérieur (jusqu'à 5 m d'écart latéral sur 20 m)</li>
         <li>téléphone tenu devant soi, dans l'axe de la marche</li>
         <li>premier pas parfois compté deux fois</li>
       </ul>
@@ -569,7 +565,7 @@ enter[2] = () => document.querySelectorAll('#tracks .tk').forEach((p, k) => {
   peaks.forEach(n => { if (cg && (n - cg.start) / fs < .32) { cg.all.push(n); if (sig[n] > sig[cg.best]) cg.best = n; } else { cg = { start: n, best: n, all: [n] }; groups.push(cg); } });
   const cv = $('#sig'), c = cv.getContext('2d'), Wd = 1480, Hd = 640, padL = 70, padR = 30, padT = 40, padB = 70;
   const X = t => padL + t / T * (Wd - padL - padR), Y = v => padT + (.5 - v) / .75 * (Hd - padT - padB);
-  let mode = 2, anim = 0;
+  let mode = 1, anim = 0;
   function draw(p) {
     c.clearRect(0, 0, Wd, Hd); c.font = '24px Segoe UI, sans-serif';
     c.strokeStyle = '#ececef'; c.lineWidth = 2; c.fillStyle = '#8e8e93';

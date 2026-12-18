@@ -47,3 +47,6 @@ example
 
 # local memory index of an editor tool
 .memsearch/
+
+# dossier de dépôt final (fichiers à téléverser, hors dépôt git)
+livraison/
